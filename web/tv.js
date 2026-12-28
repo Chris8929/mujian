@@ -17,6 +17,16 @@
   var editing = null;        // 正在编辑的输入框（只有按确定键进入编辑后，才把方向键交给输入法）
   var lastBodyEl = null;     // 全屏页（浏览态）最后一次聚焦的元素，弹层关闭后回到这里
   var booted = false;
+  // 单次按键内复用几何读数，避免同一帧对上百个节点反复 getBoundingClientRect 触发强制重排
+  var rectTick = 0;
+  function resetRects() { rectTick++; }
+  function rectOf(el) {
+    if (el.__mrTick === rectTick) return el.__mr;
+    var r = el.getBoundingClientRect();
+    el.__mrTick = rectTick;
+    el.__mr = r;
+    return r;
+  }
 
   function scope() {
     var ph = doc.querySelector('#playerHost');
@@ -32,11 +42,8 @@
 
   function visible(el) {
     if (!el || el.nodeType !== 1) return false;
-    if (!el.getClientRects().length) return false;
-    var cs;
-    try { cs = window.getComputedStyle(el); } catch (e) { return true; }
-    if (!cs || cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) return false;
-    var r = el.getBoundingClientRect();
+    // display:none / 折叠 / 移出视口裁剪的控件 rect 均为 0，无需再调用 getClientRects / getComputedStyle
+    var r = rectOf(el);
     return r.width > 2 && r.height > 2;
   }
 
@@ -74,10 +81,21 @@
   }
 
   function candidates() {
-    var sc = scope();
-    var nodes = sc.querySelectorAll(SEL), out = [];
-    for (var i = 0; i < nodes.length; i++) {
-      if (enabled(nodes[i])) out.push(nodes[i]);
+    var sc = scope(), roots = [];
+    if (sc === doc.body) {
+      // 只扫描当前可见栏目与顶栏，跳过隐藏的 sec-pane，减少节点遍历与布局计算
+      var panes = sc.querySelectorAll('.sec-pane');
+      for (var p = 0; p < panes.length; p++) if (panes[p].style.display !== 'none') roots.push(panes[p]);
+      var bars = sc.querySelectorAll('#topbar, #tabbar');
+      for (var b = 0; b < bars.length; b++) if (bars[b].style.display !== 'none') roots.push(bars[b]);
+    }
+    if (!roots.length) roots = [sc];
+    var out = [];
+    for (var r = 0; r < roots.length; r++) {
+      var nodes = roots[r].querySelectorAll(SEL);
+      for (var i = 0; i < nodes.length; i++) {
+        if (enabled(nodes[i])) out.push(nodes[i]);
+      }
     }
     return out;
   }
@@ -95,6 +113,30 @@
 
   function focusEl(el, noScroll) {
     if (!el) return;
+    // 先批量读几何再改 class，避免「写样式 → 读位置」触发同步重排
+    var inPlayer = el.closest && el.closest('#playerHost');
+    var side = el.closest && el.closest('.filter-side');
+    var er = (!noScroll && !inPlayer) ? rectOf(el) : null;
+    var dy = 0, dx = 0, sideDy = 0, sr = null, scrollTop = 0;
+    if (er) {
+      if (side) {
+        sr = rectOf(side);
+        var pad = 10;
+        if (er.top < sr.top + pad) sideDy = -(sr.top + pad - er.top);
+        else if (er.bottom > sr.bottom - pad) sideDy = er.bottom - (sr.bottom - pad);
+      } else if (!(el.closest && el.closest('.topbar'))) {
+        // 只在焦点越出安全区时才平滑滚动：顶部留 98px 避开 72px 固定顶栏，其余留 24px
+        var vw = window.innerWidth || doc.documentElement.clientWidth;
+        var vh = window.innerHeight || doc.documentElement.clientHeight;
+        if (er.top < 98) dy = er.top - 98;
+        else if (er.bottom > vh - 24) dy = er.bottom - (vh - 24);
+        if (er.left < 24) dx = er.left - 24;
+        else if (er.right > vw - 24) dx = er.right - (vw - 24);
+      } else if ((window.pageYOffset || doc.documentElement.scrollTop || 0) > 0) {
+        // 顶栏是 fixed，回到顶栏时把页面平滑滚回顶部
+        scrollTop = 1;
+      }
+    }
     if (cur && cur !== el) {
       cur.classList.remove('tv-focus');
       // 旧控件如果是真实 DOM 焦点（按钮/输入框），先 blur 掉，避免 WebView 额外画出系统默认焦点框
@@ -105,39 +147,13 @@
     el.classList.add('tv-focus');
     // 仅「进入编辑态」的输入框才放行按键；方向键路过输入框时仍由遥控导航接管
     if (el !== editing) setPassthrough(false);
-    // 播放器是全屏固定层，本身不需要也不应该触发页面滚动（否则会把顶部返回栏卷出视口）
-    var inPlayer = el.closest && el.closest('#playerHost');
-    var side = el.closest && el.closest('.filter-side');
-    if (!noScroll && !inPlayer) {
-      if (side) {
-        // 筛选左栏内部导航：只滚左栏自己，绝不滚动整页（左栏筛选框保持原位不动）
-        var er = el.getBoundingClientRect(), sr = side.getBoundingClientRect();
-        var pad = 10;
-        if (er.top < sr.top + pad) side.scrollTop -= (sr.top + pad - er.top);
-        else if (er.bottom > sr.bottom - pad) side.scrollTop += (er.bottom - (sr.bottom - pad));
-      } else if (el.closest && el.closest('.topbar')) {
-        // 顶栏是 fixed，不需要为它调整视口；但回到顶栏时把页面平滑滚回顶部，
-        // 保证顶栏下方内容完整显示，不被固定顶栏压住
-        if ((window.pageYOffset || doc.documentElement.scrollTop || 0) > 0) {
-          try { window.scrollTo({ top: 0, behavior: 'smooth' }); }
-          catch (e) { try { window.scrollTo(0, 0); } catch (x) {} }
-        }
-      } else {
-        // 只在焦点越出安全区时才平滑滚动：顶部留 98px 避开 72px 固定顶栏，其余留 24px。
-        // 不用 scrollIntoView(nearest)——它不知道 fixed 顶栏，会把元素贴到视口 top:0 被顶栏盖住。
-        var er = el.getBoundingClientRect();
-        var vw = window.innerWidth || doc.documentElement.clientWidth;
-        var vh = window.innerHeight || doc.documentElement.clientHeight;
-        var dy = 0, dx = 0;
-        if (er.top < 98) dy = er.top - 98;
-        else if (er.bottom > vh - 24) dy = er.bottom - (vh - 24);
-        if (er.left < 24) dx = er.left - 24;
-        else if (er.right > vw - 24) dx = er.right - (vw - 24);
-        if (dy || dx) {
-          try { window.scrollBy({ top: dy, left: dx, behavior: 'smooth' }); }
-          catch (e) { try { window.scrollBy(dx, dy); } catch (x) {} }
-        }
-      }
+    if (sideDy) side.scrollTop += sideDy;
+    else if (dy || dx) {
+      try { window.scrollBy({ top: dy, left: dx, behavior: 'smooth' }); }
+      catch (e) { try { window.scrollBy(dx, dy); } catch (x) {} }
+    } else if (scrollTop) {
+      try { window.scrollTo({ top: 0, behavior: 'smooth' }); }
+      catch (e) { try { window.scrollTo(0, 0); } catch (x) {} }
     }
     try { el.focus({ preventScroll: true }); } catch (e) { try { el.focus(); } catch (x) {} }
     if (scope() === doc.body) lastBodyEl = el;
@@ -170,6 +186,7 @@
   }
 
   function ensureFocus() {
+    resetRects();
     if (cur && doc.contains(cur) && enabled(cur) && scope().contains(cur)) return true;
     // 视图重绘（如筛选选中一个标签、频道切换）后：优先回到同一个语义控件上
     var same = findByKey(lastKey);
@@ -213,7 +230,7 @@
       if (el.contains(cur) && el.tagName === 'VIDEO') continue;
       // 上移只落在上一行标签，不跳到分组标题旁的「收起/展开」按钮（下移仍可经过它）
       if (dir === 'up' && el.classList && el.classList.contains('fg-toggle')) continue;
-      var r = el.getBoundingClientRect();
+      var r = rectOf(el);
       var ey = r.top + r.height / 2, ex = r.left + r.width / 2;
       var dy = ey - cy;
       // 固定顶栏不受页面滚动影响，即使当前首行被卷到顶栏下方也不应被判成「同行」而跳过
@@ -281,7 +298,7 @@
     if (v) {
       if (dir === 'left' || dir === 'right') { seek(dir === 'right' ? 10 : -10); return; }
     }
-    var cr = cur.getBoundingClientRect();
+    var cr = rectOf(cur);
     var cx = cr.left + cr.width / 2, cy = cr.top + cr.height / 2;
     // 优先在同一区域内移动，找不到再放宽到全页，避免被其它区域的控件吸走
     var region = regionOf(cur);
@@ -298,7 +315,7 @@
           var el = arr[i];
           if (el === cur) continue;
           if (el.contains(cur) && el.tagName === 'VIDEO') continue;
-          var r = el.getBoundingClientRect();
+          var r = rectOf(el);
           var ex = r.left + r.width / 2, ey = r.top + r.height / 2;
           var dx = ex - cx, dy = ey - cy, primary, perp;
           if (dir === 'right') { if (dx <= 2) continue; primary = dx; perp = Math.abs(dy); }
@@ -391,6 +408,7 @@
 
   // 从桌面再次进入应用：页面回首页的同时把焦点重置到首页默认位置
   window.__mujianResetFocus = function () {
+    resetRects();
     editing = null;
     setPassthrough(false);
     var stale = doc.querySelectorAll('.tv-focus');
@@ -401,6 +419,7 @@
   };
 
   window.__mujianRemote = function (act) {
+    resetRects();
     switch (act) {
       case 'up': move('up'); break;
       case 'down': move('down'); break;

@@ -865,6 +865,8 @@
   try { if (window.mujianElectron && window.mujianElectron.version) APP_VERSION = window.mujianElectron.version; } catch (e) {}
   try { var _tv = /MujianTV\/([0-9.]+)/.exec(navigator.userAgent || ''); if (_tv) APP_VERSION = _tv[1]; } catch (e) {}
 
+  var SEC_ORDER = ['home', 'filter', 'search', 'mine'];
+  var secPanes = {};
   function render() {
     setNav();
     var html = '';
@@ -874,7 +876,23 @@
       case 'search': html = renderSearch(); break;
       case 'mine': html = renderMine(); break;
     }
-    view.innerHTML = html;
+    // 四个栏目各自持有持久 DOM：切页只切显示，已渲染过的页面不重建、海报不重载
+    for (var i = 0; i < SEC_ORDER.length; i++) {
+      var sec = SEC_ORDER[i], pane = secPanes[sec];
+      if (!pane) {
+        pane = document.createElement('div');
+        pane.className = 'sec-pane';
+        pane.dataset.sec = sec;
+        view.appendChild(pane);
+        secPanes[sec] = pane;
+      }
+      if (sec === S.section) {
+        if (pane.__html !== html) { pane.innerHTML = html; pane.__html = html; }
+        pane.style.display = '';
+      } else {
+        pane.style.display = 'none';
+      }
+    }
     if (S.section === 'search' && !S.search.searched) {
       ensureSearchInit();
       var inp = $('#searchInput');

@@ -133,24 +133,27 @@
     try { localStorage.setItem('mujian.goodHost', h); } catch (e) {}
   }
 
-  /** 多线路对冲 POST：body 已含 sign，返回响应文本 */
+  /** 多线路对冲 POST：优先单路打已验证线路，超时未果再并发对冲；body 已含 sign */
   function rawPost(path, payload) {
     var cands = [];
     var g = goodHost();
-    if (g && g.indexOf('http') === 0) cands.push(g);
+    var hasGood = !!(g && g.indexOf('http') === 0);
+    if (hasGood) cands.push(g);
     for (var i = 0; i < POOL.length && cands.length < 5; i++) {
       if (cands.indexOf(POOL[i]) < 0) cands.push(POOL[i]);
     }
     return new Promise(function (resolve, reject) {
-      var done = false, left = cands.length, timer = null, lastMsg = '';
+      var done = false, left = cands.length, launched = 0, timer = null, hedge = null, lastMsg = '';
       function finish(err, val) {
         if (done) return;
         done = true;
         if (timer) clearTimeout(timer);
+        if (hedge) clearTimeout(hedge);
         if (err) reject(err); else resolve(val);
       }
       timer = setTimeout(function () { finish(new Error('线路连接超时，请重试')); }, 18000);
-      cands.forEach(function (h) {
+      function launch(h) {
+        launched++;
         transport('POST', h + path, payload).then(function (res) {
           if (res && res.status >= 200 && res.status < 300) {
             var env = null;
@@ -167,9 +170,18 @@
           }
         }).catch(function () {}).then(function () {
           left--;
-          if (left <= 0) finish(new Error(lastMsg || '线路连接失败，请稍后重试'));
+          if (left <= 0 && launched >= cands.length) finish(new Error(lastMsg || '线路连接失败，请稍后重试'));
         });
-      });
+      }
+      if (hasGood) {
+        launch(cands[0]);
+        // 已验证线路 350ms 内没成功，再放出其余 4 路对冲，避免每次都并发触发服务端「重复请求」
+        hedge = setTimeout(function () {
+          for (var k = 1; k < cands.length; k++) launch(cands[k]);
+        }, 350);
+      } else {
+        for (var j = 0; j < cands.length; j++) launch(cands[j]);
+      }
     });
   }
 
