@@ -116,8 +116,15 @@
         if (er.top < sr.top + pad) side.scrollTop -= (sr.top + pad - er.top);
         else if (er.bottom > sr.bottom - pad) side.scrollTop += (er.bottom - (sr.bottom - pad));
       } else {
-        try { el.scrollIntoView({ block: 'center', inline: 'center' }); }
-        catch (e) { try { el.scrollIntoView(); } catch (x) {} }
+        // 只在焦点越出可视安全区时才滚动，并用 nearest + smooth 平滑跟随；
+        // 同排换封面时完全不滚动页面，避免画面硬跳
+        var er = el.getBoundingClientRect();
+        var vw = window.innerWidth || doc.documentElement.clientWidth;
+        var vh = window.innerHeight || doc.documentElement.clientHeight;
+        if (er.top < 98 || er.bottom > vh - 24 || er.left < 24 || er.right > vw - 24) {
+          try { el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); }
+          catch (e) { try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (x) {} }
+        }
       }
     }
     try { el.focus({ preventScroll: true }); } catch (e) { try { el.focus(); } catch (x) {} }

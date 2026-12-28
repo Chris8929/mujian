@@ -152,8 +152,19 @@ html.tv .card .poster {
   position: relative; width: 100%; aspect-ratio: auto; height: 0; padding-bottom: 133.3333%;
   border-radius: 12px; overflow: hidden; background: #15171c;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 8px 20px rgba(0, 0, 0, 0.42);
-  transition: transform .26s cubic-bezier(.22, .9, .3, 1), box-shadow .26s cubic-bezier(.22, .9, .3, 1);
+  transition: transform .3s cubic-bezier(.22, 1, .36, 1), box-shadow .3s cubic-bezier(.22, 1, .36, 1);
+  -webkit-transition: transform .3s cubic-bezier(.22, 1, .36, 1), box-shadow .3s cubic-bezier(.22, 1, .36, 1);
 }
+/* 独立焦点光环层：用 opacity 淡入淡出（旧内核上比直接过渡多层 box-shadow 更顺滑） */
+html.tv .card .poster::after {
+  content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0;
+  border-radius: 12px; border: 3px solid var(--tv-focus);
+  box-shadow: 0 0 0 4px rgba(100, 210, 255, 0.22), 0 12px 36px rgba(100, 210, 255, 0.30);
+  opacity: 0; pointer-events: none;
+  transition: opacity .24s ease;
+  -webkit-transition: opacity .24s ease;
+}
+html.tv .card.tv-focus .poster::after { opacity: 1; }
 html.tv .card .poster img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
 html.tv .card .poster .ph { position: absolute; top: 0; right: 0; bottom: 0; left: 0; font-size: 24px; color: rgba(255, 255, 255, 0.22); }
 html.tv .card:hover .poster { transform: none; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 8px 20px rgba(0, 0, 0, 0.42); }
@@ -162,7 +173,12 @@ html.tv .card .corner {
   background: rgba(0, 0, 0, 0.62); color: #eaf7fb; font-size: 11.5px; font-weight: 600;
 }
 html.tv .card .score { left: 7px; top: 7px; padding: 2px 7px; border-radius: 6px; background: rgba(0, 0, 0, 0.62); color: var(--gold); font-size: 12px; font-weight: 700; }
-html.tv .card .name { margin-top: 9px; font-size: 15px; font-weight: 500; line-height: 1.34; color: rgba(255, 255, 255, 0.93); }
+html.tv .card .name {
+  margin-top: 9px; font-size: 15px; font-weight: 500; line-height: 1.34;
+  color: rgba(255, 255, 255, 0.93);
+  transition: color .24s ease;
+  -webkit-transition: color .24s ease;
+}
 html.tv .card .meta { margin-top: 2px; font-size: 12.5px; color: var(--text-3); }
 html.tv .fav-remove { left: 7px; bottom: 7px; padding: 3px 9px; border-radius: 7px; background: rgba(0, 0, 0, 0.68); color: var(--danger); font-size: 11.5px; font-weight: 600; }
 
@@ -310,7 +326,8 @@ html.tv .tv-focus {
   box-shadow: 0 0 0 3px var(--tv-focus), 0 0 0 6px rgba(100, 210, 255, 0.22), 0 0 26px rgba(100, 210, 255, 0.32) !important;
   position: relative;
   z-index: 5;
-  transition: box-shadow .16s ease, transform .2s cubic-bezier(.22, .9, .3, 1);
+  transition: box-shadow .24s cubic-bezier(.22, 1, .36, 1), transform .26s cubic-bezier(.22, 1, .36, 1);
+  -webkit-transition: box-shadow .24s cubic-bezier(.22, 1, .36, 1), transform .26s cubic-bezier(.22, 1, .36, 1);
 }
 /* 搜索框：焦点环画在胶囊容器上，而不是内部矩形输入框 */
 html.tv .searchbox input.tv-focus { outline: none !important; box-shadow: none !important; }
@@ -334,8 +351,7 @@ html.tv .card.tv-focus {
 }
 html.tv .card.tv-focus .poster {
   transform: translateY(-6px) scale(1.055);
-  box-shadow: 0 0 0 3px var(--tv-focus), 0 0 0 7px rgba(100, 210, 255, 0.22),
-              0 14px 40px rgba(100, 210, 255, 0.30), 0 18px 42px rgba(0, 0, 0, 0.60);
+  box-shadow: 0 14px 40px rgba(100, 210, 255, 0.24), 0 18px 42px rgba(0, 0, 0, 0.60);
 }
 html.tv .card.tv-focus .name { color: var(--tv-accent-soft); }
 html.tv .player-head { z-index: 10; }
@@ -351,6 +367,8 @@ html.tv video.tv-focus {
 /* ---------- 无障碍：减少动态效果 ---------- */
 @media (prefers-reduced-motion: reduce) {
   html.tv .card .poster,
-  html.tv .tv-focus { transition: none; }
+  html.tv .card .poster::after,
+  html.tv .card .name,
+  html.tv .tv-focus { transition: none; -webkit-transition: none; }
   html.tv .card.tv-focus .poster { transform: none; }
 }
