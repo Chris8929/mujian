@@ -175,6 +175,42 @@
   });
   mo.observe(doc.body, { childList: true, subtree: true });
 
+  var REGIONS = ['.filter-side', '.filter-main', '.topbar', '.sheet', '#detailHost', '#playerHost', '.page'];
+  function regionOf(el) {
+    for (var i = 0; i < REGIONS.length; i++) {
+      var a = el.closest && el.closest(REGIONS[i]);
+      if (a) return a;
+    }
+    return doc.body;
+  }
+
+  // 垂直方向：取 y 轴上离当前位置最近的下一行控件；同一水平带内再按横向距离决定落点
+  function pickVertical(arr, dir, cr, cx, cy) {
+    var cands = [];
+    for (var i = 0; i < arr.length; i++) {
+      var el = arr[i];
+      if (el === cur) continue;
+      if (el.contains(cur) && el.tagName === 'VIDEO') continue;
+      var r = el.getBoundingClientRect();
+      var ey = r.top + r.height / 2, ex = r.left + r.width / 2;
+      var dy = ey - cy;
+      // 垂直重叠视为同一行，跳过（同行标签不算「下一行」）
+      if (dir === 'down' && (dy <= 2 || r.top < cr.bottom - 4)) continue;
+      if (dir === 'up' && (dy >= -2 || r.bottom > cr.top + 4)) continue;
+      cands.push({ el: el, primary: Math.abs(dy), perp: Math.abs(ex - cx) });
+    }
+    if (!cands.length) return null;
+    var minP = Infinity;
+    for (var j = 0; j < cands.length; j++) if (cands[j].primary < minP) minP = cands[j].primary;
+    var tol = Math.max(6, cr.height * 0.35);
+    var out = null, minPerp = Infinity;
+    for (var k = 0; k < cands.length; k++) {
+      if (cands[k].primary > minP + tol) continue;
+      if (cands[k].perp < minPerp) { minPerp = cands[k].perp; out = cands[k].el; }
+    }
+    return out;
+  }
+
   function move(dir) {
     var list = candidates();
     if (!list.length) return;
@@ -221,22 +257,27 @@
     var cr = cur.getBoundingClientRect();
     var cx = cr.left + cr.width / 2, cy = cr.top + cr.height / 2;
     var best = null, bestScore = Infinity;
-    for (var i = 0; i < list.length; i++) {
-      var el = list[i];
-      if (el === cur) continue;
-      if (el.contains(cur) && el.tagName === 'VIDEO') continue;
-      var r = el.getBoundingClientRect();
-      var ex = r.left + r.width / 2, ey = r.top + r.height / 2;
-      var dx = ex - cx, dy = ey - cy, primary, perp, w;
-      if (dir === 'right') { if (dx <= 2) continue; primary = dx; perp = Math.abs(dy); w = 2.2; }
-      else if (dir === 'left') { if (dx >= -2) continue; primary = -dx; perp = Math.abs(dy); w = 2.2; }
-      else if (dir === 'down') { if (dy <= 2) continue; primary = dy; perp = Math.abs(dx); w = 3.2; }
-      else { if (dy >= -2) continue; primary = -dy; perp = Math.abs(dx); w = 3.2; }
-      // 同一方向上：先看主轴距离，再惩罚横向偏移
-      var score = primary + perp * w;
-      // 跨行/跨列时避免选到「几乎与当前重叠」的内嵌子元素（如卡片里的移出按钮）
-      if ((dir === 'left' || dir === 'right') && Math.abs(dy) > cr.height * 0.6) score += 80;
-      if (score < bestScore) { bestScore = score; best = el; }
+    if (dir === 'down' || dir === 'up') {
+      // 优先在当前区域内按 y 轴取最近的下一行，找不到再放宽到全页；不因横向偏移跳过更近的下一行
+      var region = regionOf(cur);
+      var pool = list.filter(function (el) { return regionOf(el) === region; });
+      if (!pool.length) pool = list;
+      best = pickVertical(pool, dir, cr, cx, cy);
+      if (!best && pool !== list) best = pickVertical(list, dir, cr, cx, cy);
+    } else {
+      for (var i = 0; i < list.length; i++) {
+        var el = list[i];
+        if (el === cur) continue;
+        if (el.contains(cur) && el.tagName === 'VIDEO') continue;
+        var r = el.getBoundingClientRect();
+        var ex = r.left + r.width / 2, ey = r.top + r.height / 2;
+        var dx = ex - cx, dy = ey - cy, primary, perp, w;
+        if (dir === 'right') { if (dx <= 2) continue; primary = dx; perp = Math.abs(dy); w = 2.2; }
+        else { if (dx >= -2) continue; primary = -dx; perp = Math.abs(dy); w = 2.2; }
+        var score = primary + perp * w;
+        if (Math.abs(dy) > cr.height * 0.6) score += 80;
+        if (score < bestScore) { bestScore = score; best = el; }
+      }
     }
     if (best) focusEl(best);
   }
