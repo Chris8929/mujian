@@ -181,6 +181,10 @@ html.tv .filter-side {
 html.tv .filter-group { margin-bottom: 16px; }
 html.tv .filter-group:last-child { margin-bottom: 8px; }
 html.tv .fg-title { font-size: 17px; font-weight: 700; letter-spacing: 0; color: var(--text); margin: 0 0 10px 2px; }
+html.tv .fg-head { margin-bottom: 10px; }
+html.tv .fg-head .fg-title { margin: 0; }
+html.tv .fg-toggle { padding: 3px 13px; font-size: 13.5px; font-weight: 600; color: var(--text-2); background: rgba(255, 255, 255, 0.09); border: 1px solid rgba(255, 255, 255, 0.10); }
+html.tv .fg-toggle:hover { color: var(--text); background: rgba(255, 255, 255, 0.15); }
 html.tv .filter-side .chips > * { margin-right: 7px; margin-bottom: 7px; }
 html.tv .filter-side .chip { padding: 7px 14px; font-size: 15px; font-weight: 600; }
 html.tv .filter-main { flex: 1; min-width: 0; }

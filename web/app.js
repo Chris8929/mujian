@@ -30,7 +30,7 @@
     selectedChannel: 0,           // 0 = 推荐
     hot: null, topics: null, homeLoading: false, homeError: null,
     channel: {},                  // channelId -> 频道页模型
-    filter: { inited: false, loadingInit: false, groups: [], sorts: [], sel: { channelId: '2' }, sort: '2', items: [], nextVal: '', hasNext: false, loading: false, loadingMore: false, error: null, inited2: false, collapsed: false },
+    filter: { inited: false, loadingInit: false, groups: [], sorts: [], sel: { channelId: '2' }, sort: '2', items: [], nextVal: '', hasNext: false, loading: false, loadingMore: false, error: null, inited2: false, collapsed: false, fold: { channelChildTypeId: false, areaId: false, year: false, sort: false } },
     search: { inited: false, initData: null, field: '', keyword: '', searched: false, items: [], pageNo: 1, hasNext: false, loading: false, loadingMore: false, error: null },
     history: [], favorites: [], searchHistory: [],
     detail: { vodId: 0, data: null, loading: false, error: null, lineIdx: 0, guesses: [], guessNextVal: '', guessHasNext: false, guessLoading: false, introOpen: false },
@@ -295,17 +295,26 @@
     });
     groups.forEach(function (g) {
       var cur = f.sel[g.filterName] === undefined ? '' : String(f.sel[g.filterName]);
-      h += '<div class="filter-group"><div class="fg-title">' + esc(filterLabel(g.filterName)) + '</div><div class="chips">';
-      if (g.filterName !== 'channelId') {
-        h += '<button class="chip' + (!cur ? ' on' : '') + '" data-act="fpick" data-g="' + attr(g.filterName) + '" data-v="">全部</button>';
+      var name = g.filterName, foldable = name !== 'channelId';
+      var folded = !!(foldable && f.fold && f.fold[name]);
+      h += '<div class="filter-group' + (folded ? ' folded' : '') + '" data-group="' + attr(name) + '">' +
+        '<div class="fg-head"><div class="fg-title">' + esc(filterLabel(name)) + '</div>' +
+        (foldable ? '<button class="fg-toggle" data-act="gfold" data-g="' + attr(name) + '">' + (folded ? '展开' : '收起') + '</button>' : '') +
+        '</div><div class="chips">';
+      if (foldable) {
+        h += '<button class="chip' + (!cur ? ' on' : '') + '" data-act="fpick" data-g="' + attr(name) + '" data-v="">全部</button>';
       }
       h += g.filterValueList.map(function (v) {
-        return '<button class="chip' + (cur === String(v.id) ? ' on' : '') + '" data-act="fpick" data-g="' + attr(g.filterName) + '" data-v="' + attr(v.id) + '">' + esc(v.name) + '</button>';
+        return '<button class="chip' + (cur === String(v.id) ? ' on' : '') + '" data-act="fpick" data-g="' + attr(name) + '" data-v="' + attr(v.id) + '">' + esc(v.name) + '</button>';
       }).join('');
       h += '</div></div>';
     });
     if (f.sorts.length) {
-      h += '<div class="filter-group"><div class="fg-title">排序</div><div class="chips">' +
+      var sf = !!(f.fold && f.fold.sort);
+      h += '<div class="filter-group' + (sf ? ' folded' : '') + '" data-group="sort">' +
+        '<div class="fg-head"><div class="fg-title">排序</div>' +
+        '<button class="fg-toggle" data-act="gfold" data-g="sort">' + (sf ? '展开' : '收起') + '</button>' +
+        '</div><div class="chips">' +
         f.sorts.map(function (s) {
           var st = String(s.sortType);
           return '<button class="chip' + (String(f.sort) === st ? ' on' : '') + '" data-act="fsort" data-t="' + attr(st) + '">' + esc(s.sortName || '') + '</button>';
@@ -1008,6 +1017,16 @@
         S.filter.collapsed = !S.filter.collapsed;
         applyFilterCollapse();
         break;
+      case 'gfold': {
+        var gk = t.dataset.g;
+        S.filter.fold[gk] = !S.filter.fold[gk];
+        var grp = t.closest ? t.closest('.filter-group') : null;
+        if (grp) {
+          if (S.filter.fold[gk]) grp.classList.add('folded'); else grp.classList.remove('folded');
+          t.textContent = S.filter.fold[gk] ? '展开' : '收起';
+        } else updateFilterSide();
+        break;
+      }
       case 'retry-filter': {
         S.filter.error = null; S.filter.inited = false; S.filter.groups = []; S.filter.sorts = [];
         ensureFilter(); break;

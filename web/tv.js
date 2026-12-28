@@ -202,6 +202,18 @@
         if (sideOnly.length) list = sideOnly;
       }
     }
+    // 筛选左栏：组内标签按「上」直接回到该组标题旁的「收起/展开」按钮；
+    // 该按钮按「下」回到本组标签，保证每个分组的收起入口用遥控器一步可达
+    var inGroup = cur.closest ? cur.closest('.filter-group') : null;
+    var gt = inGroup && inGroup.querySelector ? inGroup.querySelector('.fg-toggle') : null;
+    if (dir === 'up' && gt && gt !== cur && enabled(gt)) { focusEl(gt); return; }
+    if (dir === 'down' && cur.matches && cur.matches('.fg-toggle')) {
+      var g = cur.closest ? cur.closest('.filter-group') : null;
+      if (g) {
+        var gList = list.filter(function (el) { return g.contains(el) && el !== cur; });
+        if (gList.length) list = gList;
+      }
+    }
     var v = cur.tagName === 'VIDEO' ? cur : null;
     if (v) {
       if (dir === 'left' || dir === 'right') { seek(dir === 'right' ? 10 : -10); return; }
