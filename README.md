@@ -2,7 +2,7 @@
 
 > 好戏，这就开场。
 
-「幕间」是一个多端影视聚合客户端：**macOS 原生（SwiftUI + AVPlayer）**、**Windows（Electron）**、**Android（WebView + 原生 HTTP 桥）** 三端同源，界面统一为深色剧场风，主打三件事：**无广告、免登录、记录只存本机**。
+「幕间」是一个多端影视聚合客户端：**macOS 原生（SwiftUI + AVPlayer）**、**Windows（Electron）**、**Android 手机 / Android TV（WebView + 原生 HTTP 桥）** 同源，界面统一为深色剧场风，主打三件事：**无广告、免登录、记录只存本机**。
 
 本项目是个人自用的学习型重写：接口协议与后端服务均属于第三方，本项目只提供客户端实现，不提供任何片源、不搭建服务端、不收集任何用户数据。
 
@@ -15,7 +15,8 @@
 - **筛选**：频道 / 地区 / 年份 / 排序组合查找
 - **搜索**：搜索历史、大家都在搜、热门频道；结果分页
 - **详情**：海报、评分、标签、简介展开、导演/主演；多线路切换、选集、猜你喜欢换一批、本地收藏
-- **播放**：macOS AVPlayerView / Windows hls.js + `<video>` / Android hls.js + `<video>`（分片经自定义 loader 走原生 HTTP 桥，避开 WebView 直连的 IPv6 超时）；
+- **电视版**：独立的 Android TV 应用（包名 `app.mujian.tv`，`LEANBACK_LAUNCHER` + 320×180 banner + 十尺大字号界面）；遥控器方向键做空间焦点导航（自动滚动到焦点），确定键点击 / 播放暂停，左右键快进快退 10 秒，返回键逐层退出；
+- **播放**：macOS AVPlayerView / Windows hls.js + `<video>` / Android 与 Android TV hls.js + `<video>`（分片经自定义 loader 走原生 HTTP 桥，避开 WebView 直连的 IPv6 超时）；
   自动从 HLS 主清单里**挑选 H.264（avc1）最高画质变体**，规避 macOS 与部分 WebView 无法解码 HEVC-in-TS 的问题；
   播放失败自动退其它清晰度、再退线路自带地址
 - **我的**：观看历史、我的收藏（全部仅存本机 `localStorage` / `UserDefaults`，支持移出、清空）
@@ -29,8 +30,9 @@ mujian/
 │   ├─ Sources/*.swift  界面 + 数据 + 播放器（HlsPicker 选路）
 │   ├─ Resources/       Info.plist / AppIcon.icns / Logo.png
 │   └─ build.sh         swiftc → dist/幕间.app → zip
-├─ web/                 三端共享的 Web 客户端（Windows / Android 的界面本体）
+├─ web/                 各端共享的 Web 客户端（Windows / Android / Android TV 的界面本体）
 │   ├─ index.html  style.css  app.js
+│   ├─ tv.css  tv.js    仅电视版生效：十尺样式 + 遥控器空间焦点导航（UA 含 MujianTV 时启用）
 │   ├─ api.js           签名、多线路对冲、HLS 主清单选路
 │   ├─ vendor/          hls.js、spark-md5（随仓库分发）
 │   ├─ assets/logo.png
@@ -40,10 +42,14 @@ mujian/
 │   ├─ preload.js       contextBridge 暴露 mujianElectron.request / version
 │   ├─ build.sh         下载 Electron 官方 win32-x64 → 组装 → resedit 改图标/版本 → zip
 │   └─ tools/patch-exe.mjs  PE 资源改写（纯 JS，不需要 Wine）
-├─ android/             Android 壳（Java，无 Gradle）
+├─ android/             Android 手机壳（Java，无 Gradle，包名 app.mujian.android）
 │   ├─ src/…/MainActivity.java  WebView + AndroidBridge 异步 HTTP 桥
 │   ├─ res/  AndroidManifest.xml
 │   └─ build.sh         aapt2 + javac + d8 + zipalign + apksigner
+├─ androidtv/           Android TV 壳（包名 app.mujian.tv，LEANBACK_LAUNCHER + banner）
+│   ├─ src/…/tv/MainActivity.java  拦截遥控器方向/确定/媒体键 → __mujianRemote()，输入时按键直通输入法
+│   ├─ res/drawable-xhdpi/banner.png  320×180 电视横幅
+│   └─ build.sh         同手机版的工具链，产物 dist/幕间-2.2.0-android-tv.apk
 ├─ docs/关键信息-幕间.md  协议/签名/接口清单/版本记录
 └─ .secrets/            本地密钥（被 gitignore，不入库）
 ```
@@ -100,6 +106,18 @@ adb install -r ../dist/幕间-2.1.1-android.apk
 - 首次运行会在 `.secrets/` 生成自用签名 keystore（`android.keystore` 与口令 `android.pass`），换机器请保留或重新生成（重签需卸载旧包）。
 - 构建全靠 Android SDK 命令行工具：`aapt2 compile/link → javac → d8 → zip classes.dex → zipalign → apksigner`。
 
+### 4. Android TV（API 24+，独立电视版）
+
+```sh
+cd androidtv && ./build.sh
+# 产物：dist/幕间-2.2.0-android-tv.apk（与手机版包名不同，可同时安装；共用同一套签名证书）
+adb install -r ../dist/幕间-2.2.0-android-tv.apk
+```
+
+- UI 与手机版共用 `web/`，`web/tv.js` / `web/tv.css` 只在 WebView 的 UA 带 `MujianTV` 时启用：方向键按几何位置选最近的可聚焦元素、确定键触发点击、焦点元素高亮并自动滚到视野中央；播放器里焦点在画面上时确定键暂停/继续、左右键 ±10 秒。
+- 输入框聚焦时原生把按键直通给输入法（`setKeyPassthrough`），返回键先退出输入态再走页面返回。
+- 定位为侧载安装（`adb install` 或 U 盘 + 文件管理器）；上架 Google Play TV 需另做审核适配。
+
 ## 调试挂钩
 
 | 平台 | 方式 |
@@ -111,7 +129,8 @@ adb install -r ../dist/幕间-2.1.1-android.apk
 
 | 版本 | 日期 | 说明 |
 | --- | --- | --- |
-| 2.1.1 | 2026-12-28 | 多端打包：应用内 Logo 换带「幕间」字标满版版；代码旧命名统一 `mujian`（存储键自动迁移）；新增 Windows（Electron 37）与 Android（WebView + 原生桥）实现，三端同版本号 |
+| 2.2.0 | 2026-12-28 | 新增 Android TV 独立电视版（`app.mujian.tv`，遥控器焦点导航 + 十尺界面 + 电视 banner）；Web 客户端增加 `tv.js` / `tv.css`（仅电视 UA 生效），手机 / Windows / macOS 行为不变 |
+| 2.1.1 | 2026-12-28 | 多端打包：应用内 Logo 换带「幕间」字标满版版；代码旧命名统一 `mujian`（存储键自动迁移）；新增 Windows（Electron 37）与 Android（WebView + 原生桥）实现 |
 | 2.1.0 | 2026-12-27 | 更名「幕间」，新绘品牌图标（幕布 + 光柱 + 「幕间」字标），Bundle ID 改为 `app.mujian.mac` 并迁移旧偏好 |
 | 2.0.1 | 2026-12-27 | 修复播放只有声音没画面：主清单锁定 H.264/avc1 一路，避开 macOS 无法解码的 HEVC-in-TS |
 | 2.0.0 | 2026-12-27 | macOS 原生首位版本：SwiftUI 重写，去广告 / 登录 / 游戏中心 / 独家大瓜 |
