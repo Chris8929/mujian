@@ -95,7 +95,11 @@
 
   function focusEl(el, noScroll) {
     if (!el) return;
-    if (cur && cur !== el) cur.classList.remove('tv-focus');
+    if (cur && cur !== el) {
+      cur.classList.remove('tv-focus');
+      // 旧控件如果是真实 DOM 焦点（按钮/输入框），先 blur 掉，避免 WebView 额外画出系统默认焦点框
+      try { if (cur === doc.activeElement && cur.blur) cur.blur(); } catch (e) {}
+    }
     cur = el;
     lastKey = keyOf(el);
     el.classList.add('tv-focus');
@@ -279,6 +283,7 @@
     setPassthrough(false);
     var stale = doc.querySelectorAll('.tv-focus');
     for (var i = 0; i < stale.length; i++) stale[i].classList.remove('tv-focus');
+    try { if (doc.activeElement && doc.activeElement.blur) doc.activeElement.blur(); } catch (e) {}
     cur = null; lastKey = ''; lastBodyEl = null;
     setTimeout(function () { ensureFocus(); }, 60);
   };
