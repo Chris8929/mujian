@@ -106,9 +106,19 @@
     // 仅「进入编辑态」的输入框才放行按键；方向键路过输入框时仍由遥控导航接管
     if (el !== editing) setPassthrough(false);
     // 播放器是全屏固定层，本身不需要也不应该触发页面滚动（否则会把顶部返回栏卷出视口）
-    if (!noScroll && !(el.closest && el.closest('#playerHost'))) {
-      try { el.scrollIntoView({ block: 'center', inline: 'center' }); }
-      catch (e) { try { el.scrollIntoView(); } catch (x) {} }
+    var inPlayer = el.closest && el.closest('#playerHost');
+    var side = el.closest && el.closest('.filter-side');
+    if (!noScroll && !inPlayer) {
+      if (side) {
+        // 筛选左栏内部导航：只滚左栏自己，绝不滚动整页（左栏筛选框保持原位不动）
+        var er = el.getBoundingClientRect(), sr = side.getBoundingClientRect();
+        var pad = 10;
+        if (er.top < sr.top + pad) side.scrollTop -= (sr.top + pad - er.top);
+        else if (er.bottom > sr.bottom - pad) side.scrollTop += (er.bottom - (sr.bottom - pad));
+      } else {
+        try { el.scrollIntoView({ block: 'center', inline: 'center' }); }
+        catch (e) { try { el.scrollIntoView(); } catch (x) {} }
+      }
     }
     try { el.focus({ preventScroll: true }); } catch (e) { try { el.focus(); } catch (x) {} }
     if (scope() === doc.body) lastBodyEl = el;
@@ -175,12 +185,21 @@
     if (inTop && (dir === 'left' || dir === 'right')) {
       list = list.filter(function (el) { return el.closest && el.closest('.topbar') === inTop; });
     }
-    // 筛选页：从顶栏按「下」直接落到左侧筛选标签栏，不用先穿过影片网格
+    // 筛选页：从顶栏按「下」进入筛选区域（收起筛选按钮 → 左侧筛选标签），不用先穿过影片网格
     if (inTop && dir === 'down') {
       var side = doc.querySelector('.filter-side');
-      if (side) {
-        var sideList = list.filter(function (el) { return side.contains(el); });
+      var tg = doc.querySelector('.fm-toggle');
+      if (side || tg) {
+        var sideList = list.filter(function (el) { return (side && side.contains(el)) || (tg && el === tg); });
         if (sideList.length) list = sideList;
+      }
+    }
+    // 焦点在「收起/展开筛选」按钮上按「下」：展开时直接落到左侧筛选标签
+    if (dir === 'down' && cur.matches && cur.matches('.fm-toggle')) {
+      var side2 = doc.querySelector('.filter-side');
+      if (side2) {
+        var sideOnly = list.filter(function (el) { return side2.contains(el); });
+        if (sideOnly.length) list = sideOnly;
       }
     }
     var v = cur.tagName === 'VIDEO' ? cur : null;

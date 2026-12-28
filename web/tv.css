@@ -178,13 +178,17 @@ html.tv .filter-side {
   border-radius: 20px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
 }
-html.tv .filter-group { margin-bottom: 14px; }
+html.tv .filter-group { margin-bottom: 16px; }
 html.tv .filter-group:last-child { margin-bottom: 8px; }
-html.tv .fg-title { font-size: 12.5px; font-weight: 600; letter-spacing: 1px; color: var(--text-3); margin: 0 0 8px 2px; }
+html.tv .fg-title { font-size: 17px; font-weight: 700; letter-spacing: 0; color: var(--text); margin: 0 0 10px 2px; }
 html.tv .filter-side .chips > * { margin-right: 7px; margin-bottom: 7px; }
-html.tv .filter-side .chip { padding: 6px 13px; font-size: 14px; }
+html.tv .filter-side .chip { padding: 7px 14px; font-size: 15px; font-weight: 600; }
 html.tv .filter-main { flex: 1; min-width: 0; }
 html.tv .filter-main .grid { grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 0; grid-gap: 22px 14px; }
+html.tv .fm-head { margin-bottom: 12px; }
+html.tv .fm-toggle { padding: 8px 18px; font-size: 14.5px; }
+html.tv .filter-wrap.collapsed .filter-side { display: none; }
+html.tv .filter-wrap.collapsed .filter-main .grid { grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); }
 html.tv .load-more { margin-top: 18px; text-align: center; }
 
 /* ---------- 状态占位 ---------- */
@@ -295,21 +299,15 @@ html.tv .toast {
 }
 
 /* ---------- 焦点：tvOS 式放大 + 青色光环 ---------- */
+/* 焦点环用 box-shadow 画（旧内核的 outline 不支持圆角，会画成方框），
+   并沿用元素自身的 border-radius，所以选中框与按钮本身形状一致（胶囊就是胶囊、圆形就是圆形）。 */
 html.tv .tv-focus {
-  outline: 3px solid var(--tv-focus) !important;
-  outline-offset: 2px;
-  box-shadow: 0 0 0 6px rgba(100, 210, 255, 0.20), 0 0 26px rgba(100, 210, 255, 0.32) !important;
+  outline: none !important;
+  box-shadow: 0 0 0 3px var(--tv-focus), 0 0 0 6px rgba(100, 210, 255, 0.22), 0 0 26px rgba(100, 210, 255, 0.32) !important;
   position: relative;
   z-index: 5;
-  border-radius: 12px;
-  transition: outline-color .12s ease, box-shadow .16s ease, transform .2s cubic-bezier(.22, .9, .3, 1);
+  transition: box-shadow .16s ease, transform .2s cubic-bezier(.22, .9, .3, 1);
 }
-html.tv button.tv-focus,
-html.tv .chip.tv-focus,
-html.tv .btn.tv-focus,
-html.tv .more.tv-focus { border-radius: 999px; }
-html.tv .ep.tv-focus { border-radius: 10px; }
-html.tv input.tv-focus { border-radius: 999px; }
 /* 搜索框：焦点环画在胶囊容器上，而不是内部矩形输入框 */
 html.tv .searchbox input.tv-focus { outline: none !important; box-shadow: none !important; }
 html.tv .searchbox:focus-within {
@@ -319,7 +317,7 @@ html.tv .searchbox:focus-within {
 html.tv .search-big input.tv-focus {
   outline: none !important;
   border-color: var(--tv-focus);
-  box-shadow: 0 0 0 3px rgba(100, 210, 255, 0.32), 0 0 22px rgba(100, 210, 255, 0.30) !important;
+  box-shadow: 0 0 0 3px rgba(100, 210, 255, 0.32), 0 0 0 6px rgba(100, 210, 255, 0.18), 0 0 22px rgba(100, 210, 255, 0.30) !important;
 }
 /* 绝对定位的控件保持原定位（通用规则里的 relative 会挪走它们） */
 html.tv .sheet .close.tv-focus,
