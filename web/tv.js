@@ -188,7 +188,11 @@
       try { window.scrollTo({ top: 0, behavior: 'smooth' }); }
       catch (e) { try { window.scrollTo(0, 0); } catch (x) {} }
     }
-    try { el.focus({ preventScroll: true }); } catch (e) { try { el.focus(); } catch (x) {} }
+    // 文本输入框只在「按确定进入编辑态」时（ok()）才真正 DOM focus；只是焦点路过或弹层默认焦点就 focus()，
+    // WebView 会跟着用户手势自动拉起软键盘，遥控器方向键全被输入法吃掉（真机盒子实测）
+    if (!(isText(el) && el !== editing)) {
+      try { el.focus({ preventScroll: true }); } catch (e) { try { el.focus(); } catch (x) {} }
+    }
     if (scope() === doc.body) lastBodyEl = el;
     // 顶栏栏目：焦点一落到「首页 / 筛选 / 搜索 / 我的」就直接切到对应页面，不用再按确定
     if (scope() === doc.body && el.matches && el.matches('#nav button[data-s]')) {
@@ -365,6 +369,9 @@
           var el = arr[i];
           if (el === cur) continue;
           if (el.contains(cur) && el.tagName === 'VIDEO') continue;
+          // 内容区左右移动不跨进顶栏：否则网格最后一张卡按「右」会跳到顶栏搜索框（真机实测），
+          // 再按确定就变成编辑搜索词、弹出输入法。回到顶栏请按「上」。
+          if (!inTop && el.closest && el.closest('.topbar')) continue;
           var r = rectOf(el);
           var ex = r.left + r.width / 2, ey = r.top + r.height / 2;
           var dx = ex - cx, dy = ey - cy, primary, perp;
@@ -377,7 +384,9 @@
         return out;
       };
       best = pickHorizontal(pool);
-      if (!best && pool !== list) best = pickHorizontal(list);
+      // 仅「左侧筛选栏 → 右侧结果区」需要跨区域兜底；其它内容（如 TV 频道网格）只管本区域内，
+      // 行尾/边角没有候选就停住，避免误跳到「↻ 刷新」或顶栏控件
+      if (!best && pool !== list && cur.closest && cur.closest('.filter-side')) best = pickHorizontal(list);
     }
     // 从页面内容区按「上」回到顶栏：统一落到当前所在栏目按钮，
     // 保证标题栏永远可达，且不因横向最近误落到别的导航按钮而自动切错页

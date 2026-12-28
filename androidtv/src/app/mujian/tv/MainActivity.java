@@ -97,11 +97,33 @@ public class MainActivity extends Activity {
         web.loadUrl(START_URL);
     }
 
+    /** 收起输入法并解除按键直通（页面侧 editing 状态由 JS 负责重置） */
+    private void resetImeState() {
+        if (keyPassthrough) {
+            try {
+                InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+                if (imm != null && web != null) imm.hideSoftInputFromWindow(web.getWindowToken(), 0);
+            } catch (Throwable t) { /* ignore */ }
+            keyPassthrough = false;
+        }
+        imeHandler.removeCallbacks(imePoll);
+        imeSeen = false;
+    }
+
+    @Override
+    protected void onPause() {
+        // 编辑态期间退到后台（HOME 等）：收起输入法、解除直通，回来时 JS 会重置焦点，
+        // 避免个别机型（实测电视盒子强制停止后）残留的软键盘继续吞掉遥控器按键
+        resetImeState();
+        super.onPause();
+    }
+
     /** 从桌面图标再次进入（singleTask 复用实例）时也回到首页 */
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        resetImeState();
         if (web != null) {
             web.evaluateJavascript("window.M&&M.go&&M.go('home');window.__mujianResetFocus&&window.__mujianResetFocus();", null);
         }
@@ -194,11 +216,20 @@ public class MainActivity extends Activity {
                 if (ins != null) return ins.isVisible(android.view.WindowInsets.Type.ime());
             } catch (Throwable t) { /* fall through */ }
         }
-        // 旧系统（adjustResize 生效）：输入法弹出会把内容视图压矮
-        View root = getWindow().getDecorView();
-        int rh = root.getHeight();
-        int wh = web.getHeight();
-        return rh > 0 && wh > 0 && (rh - wh) > rh / 5;
+        // API < 30：全屏窗口（电视盒子常见）输入法弹出时不会 adjustResize，WebView 高度不变，
+        // 但「可见显示区」底部会被输入法顶掉（实测盒子 1080 → 700）；先看这个，再看内容视图是否被压矮。
+        try {
+            View root = getWindow().getDecorView();
+            int rh = root.getHeight();
+            if (rh > 0) {
+                android.graphics.Rect r = new android.graphics.Rect();
+                web.getWindowVisibleDisplayFrame(r);
+                if (r.bottom > 0 && (rh - r.bottom) > rh / 5) return true;
+            }
+            int wh = web.getHeight();
+            if (rh > 0 && wh > 0 && (rh - wh) > rh / 5) return true;
+        } catch (Throwable t) { /* fall through */ }
+        return false;
     }
 
     private final Runnable imePoll = new Runnable() {
@@ -209,7 +240,7 @@ public class MainActivity extends Activity {
             long now = SystemClock.uptimeMillis();
             if (vis) {
                 imeSeen = true;
-            } else if (imeSeen || now - imeWaitStart > 1600) {
+            } else if (imeSeen || now - imeWaitStart > 2200) {
                 keyPassthrough = false;
                 imeSeen = false;
                 if (web != null) web.evaluateJavascript("window.__mujianRemote&&window.__mujianRemote('imeclosed')", null);
@@ -321,5 +352,6 @@ public class MainActivity extends Activity {
                 }
             });
         }
+
     }
 }

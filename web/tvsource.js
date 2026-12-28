@@ -321,6 +321,9 @@
     var p = S.player; if (!p) return;
     var sub = document.getElementById('tvPlayerSub');
     if (sub) sub.textContent = p.ch.group + ' · 备线 ' + (p.urlIdx + 1) + '/' + p.ch.urls.length;
+    // 底栏「切换备线 (i/n)」随自动切备线同步刷新（原来只在首帧渲染时写死）
+    var nb = document.getElementById('tvNextLineBtn');
+    if (nb) nb.textContent = '切换备线 (' + (p.urlIdx + 1) + '/' + p.ch.urls.length + ')';
     var el = document.getElementById('playerStatus');
     if (!el) return;
     if (p.error) {
@@ -345,7 +348,7 @@
       '<video id="video" controls playsinline webkit-playsinline preload="auto"></video>' +
       '<div class="player-status" id="playerStatus"></div></div>' +
       '<div class="player-panel tv-player-panel"><div class="pline"><span class="lb">频道</span>' +
-      '<div class="chips"><button class="chip on" data-act="tv-player-nextline">切换备线 (' + (p.urlIdx + 1) + '/' + p.ch.urls.length + ')</button>' +
+      '<div class="chips"><button class="chip on" id="tvNextLineBtn" data-act="tv-player-nextline">切换备线 (' + (p.urlIdx + 1) + '/' + p.ch.urls.length + ')</button>' +
       '<button class="chip" data-act="tv-player-retry">重新连接</button>' +
       '<button class="chip" data-act="tv-player-back">返回频道列表</button></div></div></div></div>';
     updateStatus();
@@ -388,7 +391,7 @@
     if (/\.m3u8(\?|$)/i.test(url) && window.Hls && window.Hls.isSupported()) {
       var cfg = {
         enableWorker: false, lowLatencyMode: false, backBufferLength: 30,
-        manifestLoadingTimeOut: 9000, levelLoadingTimeOut: 9000, fragLoadingTimeOut: 16000
+        manifestLoadingTimeOut: 8000, levelLoadingTimeOut: 8000, fragLoadingTimeOut: 10000
       };
       var hls = new Hls(cfg);
       p.hls = hls;
@@ -396,7 +399,16 @@
         if (S.player === p && p.token === token) v.play().catch(function () {});
       });
       hls.on(window.Hls.Events.ERROR, function (ev, data) {
-        if (S.player !== p || p.token !== token || !data || !data.fatal) return;
+        if (S.player !== p || p.token !== token || !data) return;
+        if (!data.fatal) {
+          // 画面还没起来就出现网络类非致命错误（分片/码率超时或加载失败）：这条备线不通，直接换下一条，
+          // 不必等它在 10s 超时后重试、再等 25s 看门狗（真机实测死线每条要白等 25s）
+          if (v.readyState < 1 && data.type === window.Hls.ErrorTypes.NETWORK_ERROR &&
+              (data.details === 'fragLoadTimeOut' || data.details === 'fragLoadError' || data.details === 'levelLoadTimeOut')) {
+            nextLine(p, token);
+          }
+          return;
+        }
         if (data.type === window.Hls.ErrorTypes.MEDIA_ERROR && p.mediaRecover < 2) {
           p.mediaRecover++;
           p.status = '解码异常，正在恢复…'; updateStatus(); hls.recoverMediaError();
