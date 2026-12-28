@@ -112,5 +112,61 @@ html.tv video.tv-focus {
   border-radius: 0 !important;
 }
 
+/* ---------- 旧版 WebView 兼容（实测 Android 8 电视盒子为 Chromium 62：无 flex gap / aspect-ratio） ---------- */
+html.tv .grid { grid-gap: 28px 20px; }
+html.tv .ep-grid { grid-gap: 10px; }
+
+/* 卡片海报：旧内核不认 aspect-ratio，用 padding-bottom 占位 + 绝对定位图片兜底 */
+html.tv .card .poster { aspect-ratio: auto; height: 0; padding-bottom: 133.3333%; }
+html.tv .card .poster img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+html.tv .detail-top .poster { flex: 0 0 230px; width: 230px; height: 307px; aspect-ratio: auto; }
+
+/* flex gap → margin（先 gap:0 清掉新版内核的 gap，避免双倍间距） */
+html.tv .topbar { gap: 0; }
+html.tv .topbar > .brand, html.tv .topbar > .searchbox { margin-right: 18px; }
+html.tv .brand { gap: 0; }
+html.tv .brand img { margin-right: 10px; }
+html.tv .searchbox { gap: 0; }
+html.tv .searchbox input { margin-right: 8px; }
+html.tv .nav { gap: 0; }
+html.tv .nav button + button { margin-left: 8px; }
+html.tv .page-title { gap: 0; }
+html.tv .page-title .sub { margin-left: 10px; }
+html.tv .chips { gap: 0; }
+html.tv .chips > * { margin-right: 10px; margin-bottom: 10px; }
+html.tv .player-panel .chips > * { margin-bottom: 0; }
+html.tv .section-head h3 { gap: 0; }
+html.tv .section-head h3::before { margin-right: 10px; }
+html.tv .row-scroll { gap: 0; }
+html.tv .row-scroll .card { margin-right: 18px; }
+html.tv .loading-row { gap: 0; }
+html.tv .loading-row > * + * { margin-left: 10px; }
+html.tv .splash { gap: 0; }
+html.tv .splash > * + * { margin-top: 16px; }
+html.tv .splash .st { gap: 0; }
+html.tv .splash .st > * + * { margin-left: 8px; }
+html.tv .detail-top { gap: 0; }
+html.tv .detail-top > .poster { margin-right: 30px; }
+html.tv .detail-meta { gap: 0; }
+html.tv .detail-meta > * { margin-right: 9px; }
+html.tv .detail-actions { gap: 0; }
+html.tv .detail-actions > * { margin-right: 14px; }
+html.tv .player-head { gap: 0; }
+html.tv .player-head > * + * { margin-left: 12px; }
+html.tv .player-head .back { gap: 0; }
+html.tv .player-head .back > * + * { margin-left: 6px; }
+html.tv .player-status { gap: 0; }
+html.tv .player-status > * + * { margin-top: 12px; }
+html.tv .player-panel .pline { gap: 0; }
+html.tv .player-panel .pline > * + * { margin-left: 14px; }
+html.tv .search-big { gap: 0; }
+html.tv .search-big > * + * { margin-left: 10px; }
+html.tv .mine-head { gap: 0; }
+html.tv .mine-head > * + * { margin-left: 16px; }
+html.tv .mine-head .pills { gap: 0; }
+html.tv .mine-head .pills > * { margin-right: 8px; }
+html.tv .mine-tabs { gap: 0; }
+html.tv .mine-tabs > * + * { margin-left: 6px; }
+
 /* 电视端不显示滚动条 */
 html.tv ::-webkit-scrollbar { width: 0; height: 0; }

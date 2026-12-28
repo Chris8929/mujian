@@ -142,7 +142,7 @@
       if (cands.indexOf(POOL[i]) < 0) cands.push(POOL[i]);
     }
     return new Promise(function (resolve, reject) {
-      var done = false, left = cands.length, timer = null;
+      var done = false, left = cands.length, timer = null, lastMsg = '';
       function finish(err, val) {
         if (done) return;
         done = true;
@@ -153,12 +153,21 @@
       cands.forEach(function (h) {
         transport('POST', h + path, payload).then(function (res) {
           if (res && res.status >= 200 && res.status < 300) {
-            rememberHost(h);
-            finish(null, res.text);
+            var env = null;
+            try { env = JSON.parse(res.text); } catch (e) {}
+            if (env && env.result === true) {
+              rememberHost(h);
+              finish(null, res.text);
+              return;
+            }
+            // 同一请求并发对冲时，后到的几条会被服务端判为「重复请求」；不能把它当成最终结果，
+            // 继续等其他线路，直到拿到 result:true 或全部线路都失败。
+            var m = env && typeof env.msg === 'string' ? env.msg.trim() : '';
+            if (m) lastMsg = m;
           }
         }).catch(function () {}).then(function () {
           left--;
-          if (left <= 0) finish(new Error('线路连接失败，请稍后重试'));
+          if (left <= 0) finish(new Error(lastMsg || '线路连接失败，请稍后重试'));
         });
       });
     });

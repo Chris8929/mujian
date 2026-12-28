@@ -13,6 +13,7 @@
   var SEL = 'button, input, select, textarea, a[href], [data-act], [onclick], [tabindex]';
   var EXCLUDE_ACT = { 'detail-mask': 1, 'topic-mask': 1 };
   var cur = null;            // 当前焦点元素
+  var editing = null;        // 正在编辑的输入框（只有按确定键进入编辑后，才把方向键交给输入法）
   var lastBodyEl = null;     // 全屏页（浏览态）最后一次聚焦的元素，弹层关闭后回到这里
   var booted = false;
 
@@ -72,7 +73,8 @@
     if (cur && cur !== el) cur.classList.remove('tv-focus');
     cur = el;
     el.classList.add('tv-focus');
-    if (el.tagName !== 'VIDEO') setPassthrough(isText(el));
+    // 仅「进入编辑态」的输入框才放行按键；方向键路过输入框时仍由遥控导航接管
+    if (el !== editing) setPassthrough(false);
     // 播放器是全屏固定层，本身不需要也不应该触发页面滚动（否则会把顶部返回栏卷出视口）
     if (!noScroll && !(el.closest && el.closest('#playerHost'))) {
       try { el.scrollIntoView({ block: 'center', inline: 'center' }); }
@@ -181,7 +183,9 @@
     var el = cur, tag = el.tagName;
     if (tag === 'VIDEO') { togglePlay(); return; }
     if (tag === 'INPUT' || tag === 'TEXTAREA') {
-      el.focus();
+      editing = el;
+      setPassthrough(true);
+      try { el.focus(); } catch (e) {}
       var b = bridge();
       if (b && b.showIme) { try { b.showIme(); } catch (e) {} }
       return;
@@ -194,11 +198,12 @@
   }
 
   function cancel() {
-    // 输入框聚焦时按返回：先收起输入态、把遥控器方向键交还给导航
+    // 输入编辑态按返回：先收起输入法、把遥控器方向键交还给导航
     var ae = doc.activeElement;
-    if (ae && isText(ae)) {
-      try { ae.blur(); } catch (e) {}
+    if (editing || (ae && isText(ae))) {
+      editing = null;
       setPassthrough(false);
+      try { if (ae && isText(ae)) ae.blur(); } catch (e) {}
       if (!cur || !doc.contains(cur)) cur = ae;
       ensureFocus();
       return true;

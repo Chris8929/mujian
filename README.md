@@ -115,7 +115,8 @@ adb install -r ../dist/幕间-2.2.0-android-tv.apk
 ```
 
 - UI 与手机版共用 `web/`，`web/tv.js` / `web/tv.css` 只在 WebView 的 UA 带 `MujianTV` 时启用：方向键按几何位置选最近的可聚焦元素、确定键触发点击、焦点元素高亮并自动滚到视野中央；播放器里焦点在画面上时确定键暂停/继续、左右键 ±10 秒。
-- 输入框聚焦时原生把按键直通给输入法（`setKeyPassthrough`），返回键先退出输入态再走页面返回。
+- 输入框：方向键可以正常路过（焦点落在输入框上时方向键仍归遥控导航）；按确定才进入编辑态、调起系统输入法并把按键直通给输入法（`setKeyPassthrough`），返回键先退出编辑态，再返回走页面返回。
+- 老内核兼容：已在 Android 8.0 电视盒子（系统 WebView 62）实测可用。`tv.css` 末尾有旧内核兼容层（flex `gap`→margin、`aspect-ratio`→padding 占位 + 绝对定位图片、`inset` 拆成四边）；`api.js` 多线路对冲只采纳 `result:true` 的响应，避免服务端对并发请求回的「请求非法: 重复请求」抢答。
 - 定位为侧载安装（`adb install` 或 U 盘 + 文件管理器）；上架 Google Play TV 需另做审核适配。
 
 ## 调试挂钩
@@ -129,7 +130,7 @@ adb install -r ../dist/幕间-2.2.0-android-tv.apk
 
 | 版本 | 日期 | 说明 |
 | --- | --- | --- |
-| 2.2.0 | 2026-12-28 | 新增 Android TV 独立电视版（`app.mujian.tv`，遥控器焦点导航 + 十尺界面 + 电视 banner）；Web 客户端增加 `tv.js` / `tv.css`（仅电视 UA 生效），手机 / Windows / macOS 行为不变 |
+| 2.2.0 | 2026-12-28 | 新增 Android TV 独立电视版（`app.mujian.tv`，遥控器焦点导航 + 十尺界面 + 电视 banner）；Web 客户端增加 `tv.js` / `tv.css`（仅电视 UA 生效），手机 / Windows / macOS 行为不变；真机电视盒子（Android 8 / WebView 62）实测通过，补旧内核兼容层与对冲请求判定修正 |
 | 2.1.1 | 2026-12-28 | 多端打包：应用内 Logo 换带「幕间」字标满版版；代码旧命名统一 `mujian`（存储键自动迁移）；新增 Windows（Electron 37）与 Android（WebView + 原生桥）实现 |
 | 2.1.0 | 2026-12-27 | 更名「幕间」，新绘品牌图标（幕布 + 光柱 + 「幕间」字标），Bundle ID 改为 `app.mujian.mac` 并迁移旧偏好 |
 | 2.0.1 | 2026-12-27 | 修复播放只有声音没画面：主清单锁定 H.264/avc1 一路，避开 macOS 无法解码的 HEVC-in-TS |
