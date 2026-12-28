@@ -175,7 +175,7 @@
   });
   mo.observe(doc.body, { childList: true, subtree: true });
 
-  var REGIONS = ['.filter-side', '.filter-main', '.topbar', '.sheet', '#detailHost', '#playerHost', '.page'];
+  var REGIONS = ['.filter-side', '.filter-main', '.topbar', '.mine-tabs', '.sheet', '#detailHost', '#playerHost', '.page'];
   function regionOf(el) {
     for (var i = 0; i < REGIONS.length; i++) {
       var a = el.closest && el.closest(REGIONS[i]);
@@ -223,6 +223,11 @@
     if (inTop && (dir === 'left' || dir === 'right')) {
       list = list.filter(function (el) { return el.closest && el.closest('.topbar') === inTop; });
     }
+    // 「我的」页：从顶栏按「下」落到当前选中的「观看历史 / 我的收藏」标签，而不是右侧「清空历史」危险按钮
+    if (inTop && dir === 'down') {
+      var mineTab = doc.querySelector('.mine-tabs .mt.on');
+      if (mineTab && enabled(mineTab)) { focusEl(mineTab); return; }
+    }
     // 筛选页：从顶栏按「下」进入筛选区域（收起筛选按钮 → 左侧筛选标签），不用先穿过影片网格
     if (inTop && dir === 'down') {
       var side = doc.querySelector('.filter-side');
@@ -254,28 +259,34 @@
     }
     var cr = cur.getBoundingClientRect();
     var cx = cr.left + cr.width / 2, cy = cr.top + cr.height / 2;
-    var best = null, bestScore = Infinity;
+    // 优先在同一区域内移动，找不到再放宽到全页，避免被其它区域的控件吸走
+    var region = regionOf(cur);
+    var pool = list.filter(function (el) { return regionOf(el) === region; });
+    if (!pool.length) pool = list;
+    var best = null;
     if (dir === 'down' || dir === 'up') {
-      // 优先在当前区域内按 y 轴取最近的下一行，找不到再放宽到全页；不因横向偏移跳过更近的下一行
-      var region = regionOf(cur);
-      var pool = list.filter(function (el) { return regionOf(el) === region; });
-      if (!pool.length) pool = list;
       best = pickVertical(pool, dir, cr, cx, cy);
       if (!best && pool !== list) best = pickVertical(list, dir, cr, cx, cy);
     } else {
-      for (var i = 0; i < list.length; i++) {
-        var el = list[i];
-        if (el === cur) continue;
-        if (el.contains(cur) && el.tagName === 'VIDEO') continue;
-        var r = el.getBoundingClientRect();
-        var ex = r.left + r.width / 2, ey = r.top + r.height / 2;
-        var dx = ex - cx, dy = ey - cy, primary, perp, w;
-        if (dir === 'right') { if (dx <= 2) continue; primary = dx; perp = Math.abs(dy); w = 2.2; }
-        else { if (dx >= -2) continue; primary = -dx; perp = Math.abs(dy); w = 2.2; }
-        var score = primary + perp * w;
-        if (Math.abs(dy) > cr.height * 0.6) score += 80;
-        if (score < bestScore) { bestScore = score; best = el; }
-      }
+      var pickHorizontal = function (arr) {
+        var out = null, bs = Infinity;
+        for (var i = 0; i < arr.length; i++) {
+          var el = arr[i];
+          if (el === cur) continue;
+          if (el.contains(cur) && el.tagName === 'VIDEO') continue;
+          var r = el.getBoundingClientRect();
+          var ex = r.left + r.width / 2, ey = r.top + r.height / 2;
+          var dx = ex - cx, dy = ey - cy, primary, perp;
+          if (dir === 'right') { if (dx <= 2) continue; primary = dx; perp = Math.abs(dy); }
+          else { if (dx >= -2) continue; primary = -dx; perp = Math.abs(dy); }
+          var score = primary + perp * 2.2;
+          if (Math.abs(dy) > cr.height * 0.6) score += 80;
+          if (score < bs) { bs = score; out = el; }
+        }
+        return out;
+      };
+      best = pickHorizontal(pool);
+      if (!best && pool !== list) best = pickHorizontal(list);
     }
     if (best) focusEl(best);
   }
