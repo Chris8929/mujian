@@ -1,0 +1,16 @@
+{
+  "name": "mujian",
+  "productName": "幕间",
+  "version": "2.1.1",
+  "description": "幕间 — 影视聚合客户端（Electron 桌面壳）",
+  "main": "main.js",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "./build.sh"
+  },
+  "devDependencies": {
+    "electron": "37.10.3"
+  }
+}

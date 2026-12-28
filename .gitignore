@@ -1,0 +1,25 @@
+# 依赖与构建中间物
+node_modules/
+windows/node_modules/
+windows/.build-win/
+windows/.build-tools/
+android/build/
+android/assets/
+macos/.build/
+
+# 产物
+dist/
+*.idsig
+
+# 密钥与本地配置（绝不入库）
+.secrets/
+web/config.js
+
+# 系统与编辑器
+.DS_Store
+._*
+*.swp
+__pycache__/
+*.pyc
+.idea/
+.vscode/

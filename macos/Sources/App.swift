@@ -1,0 +1,31 @@
+import SwiftUI
+import AppKit
+
+@main
+struct MuJianApp: App {
+    @StateObject private var app = AppState()
+
+    var body: some Scene {
+        WindowGroup("幕间") {
+            ContentView()
+                .environmentObject(app)
+        }
+        .defaultSize(width: 1280, height: 840)
+        .commands {
+            CommandGroup(replacing: .newItem) {}
+            CommandGroup(after: .toolbar) {
+                Button("刷新首页") { Task { await app.reloadHome() } }
+                    .keyboardShortcut("r", modifiers: .command)
+                Button("搜索") { app.section = .search }
+                    .keyboardShortcut("f", modifiers: .command)
+                Divider()
+                Button("筛选") { app.section = .filter }
+                    .keyboardShortcut("2", modifiers: .command)
+                Button("我的") { app.section = .mine }
+                    .keyboardShortcut("3", modifiers: .command)
+                Button("首页") { app.section = .home }
+                    .keyboardShortcut("1", modifiers: .command)
+            }
+        }
+    }
+}
