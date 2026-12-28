@@ -30,7 +30,7 @@
     selectedChannel: 0,           // 0 = 推荐
     hot: null, topics: null, homeLoading: false, homeError: null,
     channel: {},                  // channelId -> 频道页模型
-    filter: { inited: false, loadingInit: false, groups: [], sorts: [], sel: { channelId: '2' }, sort: '2', items: [], nextVal: '', hasNext: false, loading: false, loadingMore: false, error: null, inited2: false, collapsed: false, fold: { channelChildTypeId: false, areaId: false, year: false, sort: false } },
+    filter: { inited: false, loadingInit: false, groups: [], sorts: [], sel: { channelId: '2' }, sort: '2', items: [], nextVal: '', hasNext: false, loading: false, loadingMore: false, error: null, inited2: false, collapsed: false, fold: { channelChildTypeId: true, areaId: true, year: true, sort: true } },
     search: { inited: false, initData: null, field: '', keyword: '', searched: false, items: [], pageNo: 1, hasNext: false, loading: false, loadingMore: false, error: null },
     history: [], favorites: [], searchHistory: [],
     detail: { vodId: 0, data: null, loading: false, error: null, lineIdx: 0, guesses: [], guessNextVal: '', guessHasNext: false, guessLoading: false, introOpen: false },

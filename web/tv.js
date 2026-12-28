@@ -191,6 +191,8 @@
       var el = arr[i];
       if (el === cur) continue;
       if (el.contains(cur) && el.tagName === 'VIDEO') continue;
+      // 上移只落在上一行标签，不跳到分组标题旁的「收起/展开」按钮（下移仍可经过它）
+      if (dir === 'up' && el.classList && el.classList.contains('fg-toggle')) continue;
       var r = el.getBoundingClientRect();
       var ey = r.top + r.height / 2, ex = r.left + r.width / 2;
       var dy = ey - cy;
@@ -238,11 +240,7 @@
         if (sideOnly.length) list = sideOnly;
       }
     }
-    // 筛选左栏：组内标签按「上」直接回到该组标题旁的「收起/展开」按钮；
-    // 该按钮按「下」回到本组标签，保证每个分组的收起入口用遥控器一步可达
-    var inGroup = cur.closest ? cur.closest('.filter-group') : null;
-    var gt = inGroup && inGroup.querySelector ? inGroup.querySelector('.fg-toggle') : null;
-    if (dir === 'up' && gt && gt !== cur && enabled(gt)) { focusEl(gt); return; }
+    // 筛选左栏：分组标题旁的「收起/展开」按钮按「下」直接落到本组标签
     if (dir === 'down' && cur.matches && cur.matches('.fg-toggle')) {
       var g = cur.closest ? cur.closest('.filter-group') : null;
       if (g) {
