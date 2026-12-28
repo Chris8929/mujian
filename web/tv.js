@@ -273,6 +273,14 @@
     }, 50);
   };
 
+  // 从桌面再次进入应用：页面回首页的同时把焦点重置到首页默认位置
+  window.__mujianResetFocus = function () {
+    editing = null;
+    setPassthrough(false);
+    cur = null; lastKey = ''; lastBodyEl = null;
+    setTimeout(function () { ensureFocus(); }, 60);
+  };
+
   window.__mujianRemote = function (act) {
     switch (act) {
       case 'up': move('up'); break;

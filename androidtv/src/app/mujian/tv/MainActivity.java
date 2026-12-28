@@ -94,8 +94,8 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        if (intent != null && Intent.ACTION_MAIN.equals(intent.getAction()) && web != null) {
-            web.evaluateJavascript("window.M&&M.go&&M.go('home')", null);
+        if (web != null) {
+            web.evaluateJavascript("window.M&&M.go&&M.go('home');window.__mujianResetFocus&&window.__mujianResetFocus();", null);
         }
     }
 
