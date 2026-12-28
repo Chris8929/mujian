@@ -115,15 +115,27 @@
         var pad = 10;
         if (er.top < sr.top + pad) side.scrollTop -= (sr.top + pad - er.top);
         else if (er.bottom > sr.bottom - pad) side.scrollTop += (er.bottom - (sr.bottom - pad));
+      } else if (el.closest && el.closest('.topbar')) {
+        // 顶栏是 fixed，不需要为它调整视口；但回到顶栏时把页面平滑滚回顶部，
+        // 保证顶栏下方内容完整显示，不被固定顶栏压住
+        if ((window.pageYOffset || doc.documentElement.scrollTop || 0) > 0) {
+          try { window.scrollTo({ top: 0, behavior: 'smooth' }); }
+          catch (e) { try { window.scrollTo(0, 0); } catch (x) {} }
+        }
       } else {
-        // 只在焦点越出可视安全区时才滚动，并用 nearest + smooth 平滑跟随；
-        // 同排换封面时完全不滚动页面，避免画面硬跳
+        // 只在焦点越出安全区时才平滑滚动：顶部留 98px 避开 72px 固定顶栏，其余留 24px。
+        // 不用 scrollIntoView(nearest)——它不知道 fixed 顶栏，会把元素贴到视口 top:0 被顶栏盖住。
         var er = el.getBoundingClientRect();
         var vw = window.innerWidth || doc.documentElement.clientWidth;
         var vh = window.innerHeight || doc.documentElement.clientHeight;
-        if (er.top < 98 || er.bottom > vh - 24 || er.left < 24 || er.right > vw - 24) {
-          try { el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); }
-          catch (e) { try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (x) {} }
+        var dy = 0, dx = 0;
+        if (er.top < 98) dy = er.top - 98;
+        else if (er.bottom > vh - 24) dy = er.bottom - (vh - 24);
+        if (er.left < 24) dx = er.left - 24;
+        else if (er.right > vw - 24) dx = er.right - (vw - 24);
+        if (dy || dx) {
+          try { window.scrollBy({ top: dy, left: dx, behavior: 'smooth' }); }
+          catch (e) { try { window.scrollBy(dx, dy); } catch (x) {} }
         }
       }
     }
@@ -193,6 +205,7 @@
 
   // 垂直方向：取 y 轴上离当前位置最近的下一行控件；同一水平带内再按横向距离决定落点
   function pickVertical(arr, dir, cr, cx, cy) {
+    var curTopbar = cur.closest && cur.closest('.topbar');
     var cands = [];
     for (var i = 0; i < arr.length; i++) {
       var el = arr[i];
@@ -203,9 +216,13 @@
       var r = el.getBoundingClientRect();
       var ey = r.top + r.height / 2, ex = r.left + r.width / 2;
       var dy = ey - cy;
+      // 固定顶栏不受页面滚动影响，即使当前首行被卷到顶栏下方也不应被判成「同行」而跳过
+      var inTopbar = el.closest && el.closest('.topbar');
+      var topbarAbove = dir === 'up' && inTopbar && !curTopbar;
       // 垂直重叠视为同一行，跳过（同行标签不算「下一行」）
       if (dir === 'down' && (dy <= 2 || r.top < cr.bottom - 4)) continue;
-      if (dir === 'up' && (dy >= -2 || r.bottom > cr.top + 4)) continue;
+      if (dir === 'up' && !topbarAbove && (dy >= -2 || r.bottom > cr.top + 4)) continue;
+      if (topbarAbove && dy >= -2) continue;
       cands.push({ el: el, primary: Math.abs(dy), perp: Math.abs(ex - cx) });
     }
     if (!cands.length) return null;
@@ -294,6 +311,13 @@
       };
       best = pickHorizontal(pool);
       if (!best && pool !== list) best = pickHorizontal(list);
+    }
+    // 从页面内容区按「上」回到顶栏：统一落到当前所在栏目按钮，
+    // 保证标题栏永远可达，且不因横向最近误落到别的导航按钮而自动切错页
+    if (dir === 'up' && !inTop && scope() === doc.body) {
+      var navOn = doc.querySelector('#nav button.on') || doc.querySelector('#nav button');
+      if (best && best.closest && best.closest('.topbar') && navOn && enabled(navOn)) best = navOn;
+      else if (!best && navOn && enabled(navOn)) best = navOn;
     }
     if (best) focusEl(best);
   }
