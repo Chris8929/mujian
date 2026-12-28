@@ -106,10 +106,9 @@
 
   // ---------- 首页 / 频道 ----------
   function renderHome() {
-    if (S.homeLoading && !S.hot) return '<div class="page-title">首页</div>' + loadingHtml('正在连接服务…');
+    if (S.homeLoading && !S.hot) return loadingHtml('正在连接服务…');
     if (S.homeError && !S.hot) return errorHtml(S.homeError, 'retry-home');
-    var h = '<div class="page-title">发现 <span class="sub">无广告 · 免登录 · 记录仅存本机</span></div>';
-    h += '<div class="chips scroll" style="margin-bottom:18px">' +
+    var h = '<div class="chips scroll home-chips">' +
       '<button class="chip' + (S.selectedChannel === 0 ? ' on' : '') + '" data-act="channel" data-id="0">推荐</button>' +
       S.channels.map(function (c) {
         return '<button class="chip' + (S.selectedChannel === c.channelId ? ' on' : '') + '" data-act="channel" data-id="' + attr(c.channelId) + '">' + esc(c.channelName) + '</button>';
@@ -192,6 +191,13 @@
       S.filter.groups = ((d && d.filterList) || []).filter(function (g) { return g.filterName !== 'playPower' && g.filterValueList && g.filterValueList.length; });
       S.filter.sorts = (d && d.sortList) || [];
       S.filter.inited = true;
+      // 换了频道后，旧频道里选过的类型/地区/年份可能不存在了，清掉失效项
+      Object.keys(S.filter.sel).forEach(function (name) {
+        if (name === 'channelId') return;
+        var g = S.filter.groups.find(function (x) { return x.filterName === name; });
+        var cur = String(S.filter.sel[name]);
+        if (!g || !g.filterValueList.some(function (o) { return String(o.id) === cur; })) delete S.filter.sel[name];
+      });
       var def = S.filter.sorts.find(function (s) { return s.hasDefault === true; });
       if (def && def.sortType) S.filter.sort = String(def.sortType);
     }).catch(function (e) { S.filter.error = e.message; }).then(function () {
@@ -200,7 +206,7 @@
     });
   }
   function filterConditions() {
-    return ['channelId', 'areaId', 'year'].map(function (name) {
+    return ['channelId', 'areaId', 'year', 'channelChildTypeId'].map(function (name) {
       var v = S.filter.sel[name];
       return v ? { filerName: name, filerValue: String(v) } : null;
     }).filter(Boolean);
@@ -221,33 +227,52 @@
       if (S.section === 'filter') render();
     });
   }
-  function filterLabel(name) { return { channelId: '频道', areaId: '地区', year: '年份' }[name] || name; }
+  function filterLabel(name) { return { channelId: '频道', areaId: '地区', year: '年份', channelChildTypeId: '类型' }[name] || name; }
 
   function renderFilter() {
     var f = S.filter;
-    var h = '<div class="page-title">筛选 <span class="sub">按频道、地区、年份组合查找</span></div>';
-    if (f.loadingInit && !f.inited) return h + loadingHtml('正在加载筛选项…');
+    var h = '<div class="page-title">筛选 <span class="sub">按频道、类型、地区、年份组合查找</span></div>';
+    if (f.loadingInit && !f.inited && !f.groups.length) return h + loadingHtml('正在加载筛选项…');
     if (f.error && !f.items.length && f.inited === false) return h + errorHtml(f.error, 'retry-filter');
+    h += '<div class="filter-wrap">';
     if (f.inited) {
-      h += '<div style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px">';
-      f.groups.forEach(function (g) {
-        var cur = f.sel[g.filterName] || '';
-        h += '<div style="display:flex;align-items:flex-start;gap:10px"><div style="flex:0 0 44px;font-size:12.5px;color:var(--text-3);padding-top:7px">' + esc(filterLabel(g.filterName)) + '</div><div class="chips" style="flex:1">' +
-          g.filterValueList.map(function (v) {
-            return '<button class="chip' + (cur === v.id ? ' on' : '') + '" data-act="fpick" data-g="' + attr(g.filterName) + '" data-v="' + attr(v.id) + '">' + esc(v.name) + '</button>';
-          }).join('') + '</div></div>';
+      h += '<aside class="filter-side" id="filterSide">';
+      // 分组顺序：频道 → 类型 → 地区 → 年份（类型放前面，最常用），其余按接口顺序排最后
+      var order = ['channelId', 'channelChildTypeId', 'areaId', 'year'];
+      var groups = f.groups.slice().sort(function (a, b) {
+        var ia = order.indexOf(a.filterName), ib = order.indexOf(b.filterName);
+        if (ia < 0) ia = 99; if (ib < 0) ib = 99;
+        return ia - ib;
       });
-      h += '<div style="display:flex;align-items:flex-start;gap:10px"><div style="flex:0 0 44px;font-size:12.5px;color:var(--text-3);padding-top:7px">排序</div><div class="chips" style="flex:1">' +
-        f.sorts.map(function (s) {
-          var st = String(s.sortType);
-          return '<button class="chip' + (f.sort === st ? ' on' : '') + '" data-act="fsort" data-t="' + attr(st) + '">' + esc(s.sortName || '') + '</button>';
-        }).join('') + '</div></div></div>';
+      groups.forEach(function (g) {
+        var cur = f.sel[g.filterName] === undefined ? '' : String(f.sel[g.filterName]);
+        h += '<div class="filter-group"><div class="fg-title">' + esc(filterLabel(g.filterName)) + '</div><div class="chips">';
+        if (g.filterName !== 'channelId') {
+          h += '<button class="chip' + (!cur ? ' on' : '') + '" data-act="fpick" data-g="' + attr(g.filterName) + '" data-v="">全部</button>';
+        }
+        h += g.filterValueList.map(function (v) {
+          return '<button class="chip' + (cur === String(v.id) ? ' on' : '') + '" data-act="fpick" data-g="' + attr(g.filterName) + '" data-v="' + attr(v.id) + '">' + esc(v.name) + '</button>';
+        }).join('');
+        h += '</div></div>';
+      });
+      if (f.sorts.length) {
+        h += '<div class="filter-group"><div class="fg-title">排序</div><div class="chips">' +
+          f.sorts.map(function (s) {
+            var st = String(s.sortType);
+            return '<button class="chip' + (String(f.sort) === st ? ' on' : '') + '" data-act="fsort" data-t="' + attr(st) + '">' + esc(s.sortName || '') + '</button>';
+          }).join('') + '</div></div>';
+      }
+      h += '</aside>';
     }
-    if (f.loading && !f.items.length) return h + loadingHtml('正在加载…');
-    if (f.error && f.inited) return h + errorHtml(f.error, 'retry-filter-results');
-    h += gridHtml(f.items);
-    if (f.loadingMore) h += loadingHtml('加载更多…');
-    else if (f.hasNext) h += '<div style="text-align:center;margin-top:18px"><button class="btn" data-act="fmore">加载更多</button></div>';
+    h += '<section class="filter-main">';
+    if (f.loading && !f.items.length) h += loadingHtml('正在筛选…');
+    else if (f.error && f.inited) h += errorHtml(f.error, 'retry-filter-results');
+    else {
+      h += gridHtml(f.items);
+      if (f.loadingMore) h += loadingHtml('加载更多…');
+      else if (f.hasNext) h += '<div class="load-more"><button class="btn" data-act="fmore">加载更多</button></div>';
+    }
+    h += '</section></div>';
     return h;
   }
 
@@ -333,7 +358,7 @@
     var list = tab === 0 ? S.history : S.favorites;
     var h = '<div class="mine-head"><img src="assets/logo.png" alt="幕间"><div>' +
       '<div class="ttl">好戏，这就开场</div>' +
-      '<div class="pills"><span class="pill">macOS / Windows / Android</span><span class="pill mint">v' + APP_VERSION + '</span>' +
+      '<div class="pills"><span class="pill">macOS / Windows / Android / TV</span><span class="pill mint">v' + APP_VERSION + '</span>' +
       '<span style="font-size:12px;color:var(--text-3)">无广告 · 免登录 · 记录仅存本机</span></div></div></div>';
     h += '<div class="mine-tabs">' +
       '<button class="mt' + (tab === 0 ? ' on' : '') + '" data-act="mine-tab" data-i="0">观看历史 (' + S.history.length + ')</button>' +
@@ -451,6 +476,8 @@
       (d.guesses.length ? '<div class="grid">' + d.guesses.map(function (x) { return cardHtml(x); }).join('') + '</div>' : (d.guessLoading ? loadingHtml('正在推荐…') : '')) + '</div>';
     h += '</div></div>';
     host.innerHTML = h;
+    // 详情数据渲染完成后通知电视端：把焦点从加载期的「关闭」移到「立即播放」
+    try { if (window.__mujianDetailReady) window.__mujianDetailReady(); } catch (e) {}
   }
 
   // ---------- 播放器 ----------
@@ -688,7 +715,7 @@
     if (!el || !p) return;
     if (p.error) {
       el.style.display = 'flex';
-      el.innerHTML = '<div style="font-size:26px">⚠</div><div>' + esc(p.error) + '</div><div style="display:flex;gap:10px;margin-top:4px"><button class="btn small" data-act="pretry">重试</button><button class="btn small" data-act="player-back">返回详情</button></div>';
+      el.innerHTML = '<div style="font-size:26px">⚠</div><div>' + esc(p.error) + '</div><div class="ps-actions"><button class="btn small" data-act="pretry">重试</button><button class="btn small" data-act="player-back">返回详情</button></div>';
     } else if (p.status) {
       el.style.display = 'flex';
       el.innerHTML = '<span class="spinner"></span><div>' + esc(p.status) + '</div>';
@@ -768,6 +795,7 @@
   // ---------- 路由与渲染 ----------
   var APP_VERSION = '2.1.1';
   try { if (window.mujianElectron && window.mujianElectron.version) APP_VERSION = window.mujianElectron.version; } catch (e) {}
+  try { var _tv = /MujianTV\/([0-9.]+)/.exec(navigator.userAgent || ''); if (_tv) APP_VERSION = _tv[1]; } catch (e) {}
 
   function render() {
     setNav();
@@ -782,7 +810,10 @@
     if (S.section === 'search' && !S.search.searched) {
       ensureSearchInit();
       var inp = $('#searchInput');
-      if (inp) { inp.focus(); inp.onkeydown = function (e) { if (e.key === 'Enter') submitSearch(inp.value); }; }
+      if (inp) {
+        if (!document.documentElement.classList.contains('tv')) inp.focus();
+        inp.onkeydown = function (e) { if (e.key === 'Enter') submitSearch(inp.value); };
+      }
     }
   }
 
@@ -819,6 +850,7 @@
   }
   function enterApp() {
     S.homeLoading = false;
+    S.section = 'home';
     splash.classList.add('hidden');
     topbar.classList.remove('hidden'); view.classList.remove('hidden'); tabbar.classList.remove('hidden');
     applyHashHooks();
@@ -888,19 +920,29 @@
       }
       case 'cmore': loadChannel(S.selectedChannel, false); break;
       case 'fpick': {
-        var g = t.dataset.g, v = t.dataset.v;
-        if (S.filter.sel[g] === v) delete S.filter.sel[g]; else S.filter.sel[g] = v;
-        S.filter.sort === '' && (S.filter.sort = '2');
-        S._filterChannel = S.filter.sel.channelId;
+        var g = t.dataset.g, v = t.dataset.v || '';
+        if (g === 'channelId') {
+          if (!v || S.filter.sel.channelId === v) break;
+          // 切频道：只保留频道条件，其它条件与排序回到新频道的默认值；旧分组先留着，等新分组回来再替换（不丢焦点）
+          S.filter.sel = { channelId: v };
+          S.filter.inited = false;
+          S.filter.loadingInit = false;
+          S.filter.error = null;
+          ensureFilter();
+          break;
+        }
+        if (!v || S.filter.sel[g] === v) delete S.filter.sel[g]; else S.filter.sel[g] = v;
         loadFilter(false);
-        // 频道变化时重新拉该频道的筛选项
-        if (g === 'channelId') { S.filter.inited = false; ensureFilter(); }
         break;
       }
       case 'fsort': {
         var tt = t.dataset.t;
-        if (S.filter.sort === tt) break;
+        if (String(S.filter.sort) === tt) break;
         S.filter.sort = tt; loadFilter(false); break;
+      }
+      case 'retry-filter': {
+        S.filter.error = null; S.filter.inited = false; S.filter.groups = []; S.filter.sorts = [];
+        ensureFilter(); break;
       }
       case 'fmore': loadFilter(true); break;
       case 'do-search': {

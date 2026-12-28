@@ -13,6 +13,7 @@
   var SEL = 'button, input, select, textarea, a[href], [data-act], [onclick], [tabindex]';
   var EXCLUDE_ACT = { 'detail-mask': 1, 'topic-mask': 1 };
   var cur = null;            // 当前焦点元素
+  var lastKey = '';          // 当前焦点的语义键（重绘后靠它把焦点还原到同一个控件上）
   var editing = null;        // 正在编辑的输入框（只有按确定键进入编辑后，才把方向键交给输入法）
   var lastBodyEl = null;     // 全屏页（浏览态）最后一次聚焦的元素，弹层关闭后回到这里
   var booted = false;
@@ -45,7 +46,31 @@
     if (el.getAttribute && el.getAttribute('aria-hidden') === 'true') return false;
     var act = el.getAttribute && el.getAttribute('data-act');
     if (act && EXCLUDE_ACT[act]) return false;
+    if (el.matches && el.matches('.brand img')) return false;   // 品牌图仅装饰，不参与遥控焦点
     return visible(el);
+  }
+
+  // 焦点元素的语义键：优先用 data-act / data-s / data-g / data-v / data-t / data-i / data-id 组合，
+  // 视图整体重绘后这些属性不变，可据此找到新节点并还原焦点。
+  function keyOf(el) {
+    if (!el || el.nodeType !== 1) return '';
+    if (el.id) return '#' + el.id;
+    var d = el.dataset || {};
+    var parts = [el.tagName], has = false;
+    ['act', 's', 'g', 'v', 't', 'i', 'id', 'k'].forEach(function (k) {
+      if (d[k] !== undefined && d[k] !== '') { parts.push(k + '=' + d[k]); has = true; }
+    });
+    if (has) return parts.join('|');
+    var idx = 0, sib = el;
+    while ((sib = sib.previousElementSibling)) { if (sib.tagName === el.tagName) idx++; }
+    var txt = String(el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 14);
+    return parts[0] + ':' + idx + ':' + txt;
+  }
+  function findByKey(key) {
+    if (!key) return null;
+    var list = candidates();
+    for (var i = 0; i < list.length; i++) if (keyOf(list[i]) === key) return list[i];
+    return null;
   }
 
   function candidates() {
@@ -72,6 +97,7 @@
     if (!el) return;
     if (cur && cur !== el) cur.classList.remove('tv-focus');
     cur = el;
+    lastKey = keyOf(el);
     el.classList.add('tv-focus');
     // 仅「进入编辑态」的输入框才放行按键；方向键路过输入框时仍由遥控导航接管
     if (el !== editing) setPassthrough(false);
@@ -82,6 +108,13 @@
     }
     try { el.focus({ preventScroll: true }); } catch (e) { try { el.focus(); } catch (x) {} }
     if (scope() === doc.body) lastBodyEl = el;
+    // 顶栏栏目：焦点一落到「首页 / 筛选 / 搜索 / 我的」就直接切到对应页面，不用再按确定
+    if (scope() === doc.body && el.matches && el.matches('#nav button[data-s]')) {
+      var st = window.M && window.M.state;
+      if (st && el.dataset.s && st.section !== el.dataset.s) {
+        try { el.click(); } catch (e) {}
+      }
+    }
   }
 
   function defaultFor(sc) {
@@ -105,6 +138,9 @@
 
   function ensureFocus() {
     if (cur && doc.contains(cur) && enabled(cur) && scope().contains(cur)) return true;
+    // 视图重绘（如筛选选中一个标签、频道切换）后：优先回到同一个语义控件上
+    var same = findByKey(lastKey);
+    if (same && enabled(same) && scope().contains(same)) { focusEl(same); return true; }
     var d = defaultFor(scope());
     if (d) { focusEl(d); return true; }
     cur = null;
@@ -129,6 +165,20 @@
     var list = candidates();
     if (!list.length) return;
     if (!cur || !doc.contains(cur) || !enabled(cur)) { ensureFocus(); return; }
+    // 焦点在顶栏内左右移动时只在顶栏控件里走（搜索框 → 搜索 → 首页 → 筛选 → 搜索 → 我的），
+    // 避免被下方更近的标签吸走；按「下」才离开顶栏进入页面。
+    var inTop = cur.closest ? cur.closest('.topbar') : null;
+    if (inTop && (dir === 'left' || dir === 'right')) {
+      list = list.filter(function (el) { return el.closest && el.closest('.topbar') === inTop; });
+    }
+    // 筛选页：从顶栏按「下」直接落到左侧筛选标签栏，不用先穿过影片网格
+    if (inTop && dir === 'down') {
+      var side = doc.querySelector('.filter-side');
+      if (side) {
+        var sideList = list.filter(function (el) { return side.contains(el); });
+        if (sideList.length) list = sideList;
+      }
+    }
     var v = cur.tagName === 'VIDEO' ? cur : null;
     if (v) {
       if (dir === 'left' || dir === 'right') { seek(dir === 'right' ? 10 : -10); return; }
@@ -210,6 +260,18 @@
     }
     return false;
   }
+
+  // 详情数据加载完成：加载期焦点默认落在「关闭」，数据到位后改落「立即播放」
+  window.__mujianDetailReady = function () {
+    setTimeout(function () {
+      var sc = scope();
+      if (!sc || sc.id !== 'detailHost') return;
+      var play = sc.querySelector('[data-act="detail-play"]:not([disabled])');
+      if (!play || !enabled(play)) return;
+      var act = cur && cur.getAttribute ? cur.getAttribute('data-act') : '';
+      if (!cur || !doc.contains(cur) || !sc.contains(cur) || act === 'detail-close') focusEl(play);
+    }, 50);
+  };
 
   window.__mujianRemote = function (act) {
     switch (act) {

@@ -158,6 +158,29 @@ a { color: var(--accent); text-decoration: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .loading-row { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 22px; color: var(--text-3); font-size: 13px; }
 
+
+/* ---------- 首页 / 筛选双栏 ---------- */
+.home-chips { margin-bottom: 18px; }
+.load-more { text-align: center; margin-top: 18px; }
+.filter-wrap { display: flex; align-items: flex-start; gap: 20px; }
+.filter-side {
+  flex: 0 0 220px; width: 220px; position: sticky; top: 78px;
+  padding: 14px 12px 8px 14px; background: var(--surface); border: 1px solid var(--stroke);
+  border-radius: 16px; max-height: calc(100vh - 100px); overflow-y: auto;
+}
+.filter-group { margin-bottom: 12px; }
+.filter-group:last-child { margin-bottom: 4px; }
+.fg-title { font-size: 12px; font-weight: 600; letter-spacing: .5px; color: var(--text-3); margin: 0 0 7px 2px; }
+.filter-side .chip { padding: 5px 11px; font-size: 12px; }
+.filter-main { flex: 1; min-width: 0; }
+.filter-main .grid { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); }
+.ps-actions { display: flex; margin-top: 4px; }
+.ps-actions .btn + .btn { margin-left: 10px; }
+@media (max-width: 640px) {
+  .filter-wrap { flex-direction: column; gap: 12px; }
+  .filter-side { position: static; width: 100%; flex: none; max-height: none; }
+}
+
 /* ---------- 启动页 ---------- */
 .splash { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: radial-gradient(900px 520px at 50% 30%, #143651 0%, #0a1424 62%); }
 .splash img { width: 148px; height: 148px; border-radius: 32px; box-shadow: 0 22px 50px rgba(0, 0, 0, 0.55); animation: pop .5s ease-out; }

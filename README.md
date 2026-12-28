@@ -49,7 +49,7 @@ mujian/
 ├─ androidtv/           Android TV 壳（包名 app.mujian.tv，LEANBACK_LAUNCHER + banner）
 │   ├─ src/…/tv/MainActivity.java  拦截遥控器方向/确定/媒体键 → __mujianRemote()，输入时按键直通输入法
 │   ├─ res/drawable-xhdpi/banner.png  320×180 电视横幅
-│   └─ build.sh         同手机版的工具链，产物 dist/幕间-2.2.0-android-tv.apk
+│   └─ build.sh         同手机版的工具链，产物 dist/幕间-2.3.0-android-tv.apk
 ├─ docs/关键信息-幕间.md  协议/签名/接口清单/版本记录
 └─ .secrets/            本地密钥（被 gitignore，不入库）
 ```
@@ -110,11 +110,14 @@ adb install -r ../dist/幕间-2.1.1-android.apk
 
 ```sh
 cd androidtv && ./build.sh
-# 产物：dist/幕间-2.2.0-android-tv.apk（与手机版包名不同，可同时安装；共用同一套签名证书）
-adb install -r ../dist/幕间-2.2.0-android-tv.apk
+# 产物：dist/幕间-2.3.0-android-tv.apk（与手机版包名不同，可同时安装；共用同一套签名证书）
+adb install -r ../dist/幕间-2.3.0-android-tv.apk
 ```
 
-- UI 与手机版共用 `web/`，`web/tv.js` / `web/tv.css` 只在 WebView 的 UA 带 `MujianTV` 时启用：方向键按几何位置选最近的可聚焦元素、确定键触发点击、焦点元素高亮并自动滚到视野中央；播放器里焦点在画面上时确定键暂停/继续、左右键 ±10 秒。
+- 视觉：参照 Apple HIG / tvOS 深色界面的十尺 UI —— 深色底 + 圆角分组面板 + 胶囊分段导航 + 半透明材质顶栏（旧内核自动回退实色）；焦点卡片放大 1.055 倍并带青色光环；启动固定进首页。
+- 焦点：`web/tv.js` 的焦点引擎给每个控件算语义键（`data-act/g/v/t/i/id` 等），视图重绘（选标签、换频道、排序）后按语义键把焦点还原到同一个控件；顶栏「首页 / 筛选 / 搜索 / 我的」焦点一到就自动切页，不用再按确定，且在顶栏内左右移动只走顶栏控件。
+- 筛选页：左右两列，左栏为「频道 / 类型 / 地区 / 年份 / 排序」标签面板（类型已命名并纳入查询条件，`channelChildTypeId`），右栏实时显示过滤后的影片网格；从顶栏按「下」直接落进左栏。
+- 播放器里焦点在画面上时确定键暂停/继续、左右键 ±10 秒；输入框按确定才进入编辑态并调起系统输入法，返回键先退出编辑态。
 - 输入框：方向键可以正常路过（焦点落在输入框上时方向键仍归遥控导航）；按确定才进入编辑态、调起系统输入法并把按键直通给输入法（`setKeyPassthrough`），返回键先退出编辑态，再返回走页面返回。
 - 老内核兼容：已在 Android 8.0 电视盒子（系统 WebView 62）实测可用。`tv.css` 末尾有旧内核兼容层（flex `gap`→margin、`aspect-ratio`→padding 占位 + 绝对定位图片、`inset` 拆成四边）；`api.js` 多线路对冲只采纳 `result:true` 的响应，避免服务端对并发请求回的「请求非法: 重复请求」抢答。
 - 定位为侧载安装（`adb install` 或 U 盘 + 文件管理器）；上架 Google Play TV 需另做审核适配。
@@ -130,6 +133,7 @@ adb install -r ../dist/幕间-2.2.0-android-tv.apk
 
 | 版本 | 日期 | 说明 |
 | --- | --- | --- |
+| 2.3.0 | 2026-12-28 | 电视版 UI 按 Apple HIG 重做（深色分组面板、胶囊分段导航、焦点放大）；启动固定回首页；首页去掉「发现 / 无广告」标题并整体上移；筛选页改左右两列（左标签、右影片），类型分组命名并生效，选中标签后焦点保留在原标签；顶栏栏目焦点一到自动切页 |
 | 2.2.0 | 2026-12-28 | 新增 Android TV 独立电视版（`app.mujian.tv`，遥控器焦点导航 + 十尺界面 + 电视 banner）；Web 客户端增加 `tv.js` / `tv.css`（仅电视 UA 生效），手机 / Windows / macOS 行为不变；真机电视盒子（Android 8 / WebView 62）实测通过，补旧内核兼容层与对冲请求判定修正 |
 | 2.1.1 | 2026-12-28 | 多端打包：应用内 Logo 换带「幕间」字标满版版；代码旧命名统一 `mujian`（存储键自动迁移）；新增 Windows（Electron 37）与 Android（WebView + 原生桥）实现 |
 | 2.1.0 | 2026-12-27 | 更名「幕间」，新绘品牌图标（幕布 + 光柱 + 「幕间」字标），Bundle ID 改为 `app.mujian.mac` 并迁移旧偏好 |

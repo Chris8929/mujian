@@ -2,6 +2,7 @@ package app.mujian.tv;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.os.Bundle;
@@ -38,7 +39,7 @@ import java.nio.charset.StandardCharsets;
  */
 public class MainActivity extends Activity {
     private static final String START_URL = "file:///android_asset/www/index.html";
-    private static final String TV_VERSION = "2.2.0";
+    private static final String TV_VERSION = "2.3.0";
     private WebView web;
     private volatile boolean keyPassthrough = false; // true = 输入中，方向键交还 WebView / 输入法
 
@@ -51,7 +52,7 @@ public class MainActivity extends Activity {
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN);
 
         web = new WebView(this);
-        web.setBackgroundColor(Color.parseColor("#0A1424"));
+        web.setBackgroundColor(Color.parseColor("#05070B"));
         web.setFocusable(true);
         web.setFocusableInTouchMode(true);
         WebSettings s = web.getSettings();
@@ -84,10 +85,17 @@ public class MainActivity extends Activity {
         setContentView(web);
         hideSystemBars();
         web.requestFocus();
-        if (savedInstanceState != null) {
-            web.restoreState(savedInstanceState);
-        } else {
-            web.loadUrl(START_URL);
+        // 每次启动（含进程被回收后重建）都从首页开始
+        web.loadUrl(START_URL);
+    }
+
+    /** 从桌面图标再次进入（singleTask 复用实例）时也回到首页 */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent != null && Intent.ACTION_MAIN.equals(intent.getAction()) && web != null) {
+            web.evaluateJavascript("window.M&&M.go&&M.go('home')", null);
         }
     }
 

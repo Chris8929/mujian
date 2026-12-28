@@ -1,172 +1,354 @@
 /*
- * 幕间 · 电视版（Android TV / 大屏 + 遥控器）样式
- * 所有规则只在 html.tv 下生效；手机、Windows、macOS 完全不受影响。
+ * 幕间 · 电视版样式（Android TV / 大屏 + 遥控器）
+ * 设计语言参照 Apple HIG / tvOS 深色界面：
+ *   深色背景 + 分组圆角面板 + 胶囊式分段导航 + 半透明材质顶栏 + 焦点放大与青色光环。
+ * 所有规则只在 html.tv 下生效，手机 / Windows / macOS 不受影响。
+ * 兼容 Android 8 盒子（Chromium 62）：不使用 flex gap、aspect-ratio、inset 简写；
+ * 间距一律用 margin（显式写 gap: 0 抵消基础样式里给新内核准备的 gap）。
  */
 
-/* ---------- 十尺 UI：字号与间距整体放大 ---------- */
-html.tv body { font-size: 16px; cursor: default; }
-html.tv .topbar { position: fixed; left: 0; right: 0; top: 0; z-index: 50; padding: 16px 40px; gap: 18px; background: rgba(9, 18, 33, 0.97); }
-html.tv .brand img { width: 50px; height: 50px; border-radius: 13px; }
-html.tv .brand-name { font-size: 24px; }
-html.tv .brand-name small { font-size: 11px; letter-spacing: 3px; }
-html.tv .searchbox { height: 46px; max-width: 600px; }
-html.tv .searchbox input { font-size: 16px; }
-html.tv .searchbox .go { height: 34px; padding: 0 18px; font-size: 14px; }
-html.tv .nav { gap: 8px; }
-html.tv .nav button { padding: 11px 22px; border-radius: 12px; font-size: 17px; }
-html.tv .page { max-width: none; padding: 118px 44px 72px; }
-html.tv .page-title { font-size: 30px; margin: 6px 0 20px; }
-html.tv .page-title .sub { font-size: 15px; }
-html.tv .section { margin-bottom: 32px; }
-html.tv .section-head { margin-bottom: 14px; }
-html.tv .section-head h3 { font-size: 22px; gap: 10px; }
-html.tv .section-head h3::before { width: 4px; height: 20px; }
-html.tv .section-head .more { font-size: 15px; padding: 6px 12px; border-radius: 10px; }
-html.tv .chips { gap: 10px; }
-html.tv .chip { padding: 9px 19px; font-size: 15.5px; }
-html.tv .btn { padding: 10px 24px; font-size: 15.5px; }
+/* ---------- 语义色（覆盖基础样式变量） ---------- */
+html.tv {
+  --bg: #05070b;
+  --surface: rgba(255, 255, 255, 0.08);
+  --surface-hi: rgba(255, 255, 255, 0.13);
+  --stroke: rgba(255, 255, 255, 0.10);
+  --stroke-hi: rgba(255, 255, 255, 0.16);
+  --text: rgba(255, 255, 255, 0.95);
+  --text-2: rgba(235, 245, 250, 0.64);
+  --text-3: rgba(235, 245, 250, 0.40);
+  --accent: #64d2ff;
+  --accent-2: #3aa6c9;
+  --gold: #ffd60a;
+  --mint: #30d158;
+  --danger: #ff6961;
+  --tv-ink: #04222a;          /* 青色按钮上的深色文字 */
+  --tv-accent-soft: #9ee9fb;  /* 选中态文字 */
+  --tv-focus: #8df0fb;        /* 焦点环 */
+}
+
+/* ---------- 基础排版 ---------- */
+html.tv body {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "HarmonyOS Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "Microsoft YaHei", sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  letter-spacing: 0;
+  color: var(--text);
+  background: radial-gradient(1100px 560px at 16% -18%, rgba(36, 132, 160, 0.26), transparent 64%), #05070b;
+  background-attachment: fixed;
+  cursor: default;
+}
+html.tv ::-webkit-scrollbar { width: 0; height: 0; }
+html.tv .tabbar { display: none !important; }
+
+/* ---------- 顶栏：半透明材质 + 分段导航 ---------- */
+html.tv .topbar {
+  position: fixed; left: 0; right: 0; top: 0; z-index: 50;
+  height: 72px; padding: 0 34px;
+  display: flex; align-items: center; gap: 0;
+  background: #141416; /* 旧内核不支持毛玻璃时的实色底 */
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+}
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  html.tv .topbar {
+    background: rgba(20, 20, 22, 0.74);
+    -webkit-backdrop-filter: saturate(180%) blur(24px);
+    backdrop-filter: saturate(180%) blur(24px);
+  }
+}
+html.tv .brand { display: flex; align-items: center; gap: 0; flex-shrink: 0; margin-right: 26px; }
+html.tv .brand img { width: 40px; height: 40px; border-radius: 11px; margin-right: 10px; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45); }
+html.tv .brand-name { font-size: 20px; font-weight: 700; letter-spacing: 0.5px; line-height: 1.15; }
+html.tv .brand-name small { font-size: 9px; font-weight: 600; letter-spacing: 2.6px; color: rgba(255, 255, 255, 0.36); margin-top: 1px; }
+
+html.tv .searchbox {
+  display: flex; align-items: center; gap: 0;
+  flex: 1; max-width: 460px; height: 42px;
+  padding: 0 5px 0 18px; margin-right: 22px;
+  background: rgba(255, 255, 255, 0.075);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 999px;
+}
+html.tv .searchbox input { font-size: 15px; margin-right: 8px; }
+html.tv .searchbox .go {
+  height: 32px; padding: 0 16px; border-radius: 999px;
+  font-size: 13.5px; font-weight: 600; color: var(--tv-ink);
+  background: var(--accent); background-image: none;
+}
+
+html.tv .nav {
+  display: flex; align-items: center; gap: 0; margin-left: auto;
+  padding: 4px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+html.tv .nav button {
+  padding: 8px 22px; border-radius: 999px; font-size: 15.5px; font-weight: 600;
+  color: rgba(235, 245, 250, 0.66); background: transparent; box-shadow: none;
+  transition: background .18s ease, color .18s ease;
+}
+html.tv .nav button + button { margin-left: 3px; }
+html.tv .nav button:hover { background: transparent; color: rgba(235, 245, 250, 0.86); }
+html.tv .nav button.on { background: #f5f5f7; color: #0b0b0c; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); }
+
+/* ---------- 页面容器 ---------- */
+html.tv .page { max-width: none; padding: 92px 34px 44px; }
+html.tv .page-title {
+  font-size: 32px; font-weight: 700; letter-spacing: -0.3px; line-height: 1.15;
+  margin: 0 0 12px; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0;
+}
+html.tv .page-title .sub { font-size: 14.5px; font-weight: 400; letter-spacing: 0; color: var(--text-3); margin-left: 12px; }
+
+/* ---------- 胶囊标签 ---------- */
+html.tv .chips { display: flex; flex-wrap: wrap; gap: 0; }
+html.tv .chips.scroll { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 0; scrollbar-width: none; }
+html.tv .chips > * { margin-right: 8px; margin-bottom: 8px; }
+html.tv .chips.scroll > * { margin-bottom: 0; }
+html.tv .chip {
+  padding: 8px 17px; border-radius: 999px; font-size: 15px; font-weight: 500;
+  color: var(--text-2); background: rgba(255, 255, 255, 0.075);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  transition: background .18s ease, color .18s ease, border-color .18s ease;
+}
+html.tv .chip:hover { color: var(--text); background: rgba(255, 255, 255, 0.12); }
+html.tv .chip.on { color: var(--tv-accent-soft); background: rgba(100, 210, 255, 0.16); border-color: rgba(100, 210, 255, 0.42); font-weight: 600; }
+html.tv .chip.dim { opacity: .5; }
+html.tv .home-chips { margin-bottom: 12px; }
+
+/* ---------- 按钮 / 徽标 ---------- */
+html.tv .btn {
+  padding: 10px 22px; border-radius: 999px; font-size: 15.5px; font-weight: 600;
+  color: var(--text); background: rgba(255, 255, 255, 0.10);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  transition: background .18s ease, color .18s ease;
+}
+html.tv .btn:hover { color: #fff; background: rgba(255, 255, 255, 0.16); }
+html.tv .btn.primary { color: var(--tv-ink); background: var(--accent); background-image: none; border-color: transparent; }
+html.tv .btn.primary:hover { background: #82dcff; }
+html.tv .btn.danger { color: var(--danger); }
 html.tv .btn.small { padding: 7px 15px; font-size: 13.5px; }
-html.tv .grid { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 28px 20px; }
-html.tv .row-scroll { gap: 18px; }
-html.tv .row-scroll .card { flex-basis: 168px; }
-html.tv .card .name { margin-top: 10px; font-size: 15.5px; }
-html.tv .card .meta { font-size: 12.5px; margin-top: 3px; }
-html.tv .card .corner { font-size: 12px; padding: 2px 8px; border-radius: 7px; }
-html.tv .card .score { font-size: 13px; padding: 2px 7px; }
-html.tv .pill { font-size: 13px; padding: 3px 11px; }
+html.tv .pill { font-size: 13px; padding: 3px 11px; border-radius: 999px; font-weight: 600; background: rgba(100, 210, 255, 0.15); color: var(--tv-accent-soft); }
+html.tv .pill.mint { background: rgba(48, 209, 88, 0.16); color: #6ee787; }
+html.tv .pill.gold { background: rgba(255, 214, 10, 0.16); color: var(--gold); }
 
-/* 详情弹层 */
-html.tv .sheet-mask { padding: 34px; }
-html.tv .sheet { max-width: 1180px; padding: 30px 34px 34px; border-radius: 26px; }
-html.tv .sheet .close { width: 44px; height: 44px; font-size: 20px; top: 18px; right: 20px; }
-html.tv .detail-top { gap: 30px; }
-html.tv .detail-top .poster { flex-basis: 230px; border-radius: 16px; }
-html.tv .detail-info h2 { font-size: 32px; margin-bottom: 12px; }
-html.tv .detail-meta { font-size: 15px; gap: 9px; margin-bottom: 14px; }
-html.tv .detail-intro { font-size: 15.5px; line-height: 1.8; }
-html.tv .detail-people { font-size: 15px; margin-top: 10px; }
-html.tv .detail-actions { gap: 14px; margin-top: 20px; }
-html.tv .detail-block { margin-top: 26px; }
-html.tv .detail-block h4 { font-size: 17px; margin-bottom: 12px; }
-html.tv .ep-grid { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; max-height: 244px; }
-html.tv .ep { padding: 11px 8px; font-size: 14.5px; border-radius: 11px; }
+/* ---------- 区块标题 ---------- */
+html.tv .section { margin-bottom: 24px; }
+html.tv .section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+html.tv .section-head h3 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.2px; display: flex; align-items: center; gap: 0; }
+html.tv .section-head h3::before { display: none; }   /* 去掉装饰竖条，保持 Apple 式克制 */
+html.tv .section-head .more {
+  font-size: 14px; font-weight: 500; padding: 6px 14px; border-radius: 999px;
+  color: var(--text-2); background: rgba(255, 255, 255, 0.07); gap: 0;
+}
+html.tv .section-head .more:hover { color: var(--text); background: rgba(255, 255, 255, 0.13); }
 
-/* 播放器 */
-html.tv .player-head { padding: 14px 28px; }
-html.tv .player-head .back { padding: 9px 18px; font-size: 15.5px; }
-html.tv .player-head .pt { font-size: 19px; }
-html.tv .player-head .pt small { font-size: 15px; }
-html.tv .player-panel { padding: 14px 28px 18px; max-height: 36vh; }
-html.tv .player-panel .pline { gap: 14px; margin-bottom: 10px; }
-html.tv .player-panel .pline .lb { font-size: 15px; }
-html.tv .player-panel .chip { padding: 8px 16px; font-size: 14.5px; }
-html.tv .player-status { font-size: 17px; gap: 16px; }
-html.tv .player-status .btn.small { padding: 10px 20px; font-size: 15px; }
+/* ---------- 卡片网格 ---------- */
+html.tv .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(164px, 1fr)); gap: 0; grid-gap: 24px 16px; }
+html.tv .row-scroll { display: flex; gap: 0; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
+html.tv .row-scroll .card { flex: 0 0 164px; margin-right: 18px; }
+html.tv .card { min-width: 0; }
+html.tv .card .poster {
+  position: relative; width: 100%; aspect-ratio: auto; height: 0; padding-bottom: 133.3333%;
+  border-radius: 12px; overflow: hidden; background: #15171c;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 8px 20px rgba(0, 0, 0, 0.42);
+  transition: transform .26s cubic-bezier(.22, .9, .3, 1), box-shadow .26s cubic-bezier(.22, .9, .3, 1);
+}
+html.tv .card .poster img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
+html.tv .card .poster .ph { position: absolute; top: 0; right: 0; bottom: 0; left: 0; font-size: 24px; color: rgba(255, 255, 255, 0.22); }
+html.tv .card:hover .poster { transform: none; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 8px 20px rgba(0, 0, 0, 0.42); }
+html.tv .card .corner {
+  top: 7px; right: 7px; max-width: 82%; padding: 2px 8px; border-radius: 6px;
+  background: rgba(0, 0, 0, 0.62); color: #eaf7fb; font-size: 11.5px; font-weight: 600;
+}
+html.tv .card .score { left: 7px; top: 7px; padding: 2px 7px; border-radius: 6px; background: rgba(0, 0, 0, 0.62); color: var(--gold); font-size: 12px; font-weight: 700; }
+html.tv .card .name { margin-top: 9px; font-size: 15px; font-weight: 500; line-height: 1.34; color: rgba(255, 255, 255, 0.93); }
+html.tv .card .meta { margin-top: 2px; font-size: 12.5px; color: var(--text-3); }
+html.tv .fav-remove { left: 7px; bottom: 7px; padding: 3px 9px; border-radius: 7px; background: rgba(0, 0, 0, 0.68); color: var(--danger); font-size: 11.5px; font-weight: 600; }
 
-/* 搜索 / 我的 / 空状态 */
-html.tv .search-big input { height: 54px; font-size: 18px; padding: 0 24px; }
-html.tv .search-big .btn.primary { padding: 0 30px; height: 54px; }
-html.tv .kw-block h4 { font-size: 17px; }
-html.tv .state .big { font-size: 44px; }
-html.tv .state .t { font-size: 19px; }
-html.tv .state .m { font-size: 15px; max-width: 560px; }
-html.tv .mine-tabs button { font-size: 15.5px; padding: 10px 22px; }
-html.tv .splash img { width: 210px; height: 210px; border-radius: 44px; }
-html.tv .splash .tag { font-size: 17px; letter-spacing: 5px; }
-html.tv .splash .st { font-size: 15px; }
+/* ---------- 筛选页：左栏类型标签 + 右栏结果 ---------- */
+html.tv .filter-wrap { display: flex; align-items: flex-start; gap: 0; }
+html.tv .filter-side {
+  position: sticky; top: 86px;
+  flex: 0 0 300px; width: 300px; margin-right: 24px;
+  max-height: calc(100vh - 160px); overflow-y: auto;
+  padding: 16px 12px 8px 16px;
+  background: rgba(28, 28, 30, 0.76);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 20px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
+}
+html.tv .filter-group { margin-bottom: 14px; }
+html.tv .filter-group:last-child { margin-bottom: 8px; }
+html.tv .fg-title { font-size: 12.5px; font-weight: 600; letter-spacing: 1px; color: var(--text-3); margin: 0 0 8px 2px; }
+html.tv .filter-side .chips > * { margin-right: 7px; margin-bottom: 7px; }
+html.tv .filter-side .chip { padding: 6px 13px; font-size: 14px; }
+html.tv .filter-main { flex: 1; min-width: 0; }
+html.tv .filter-main .grid { grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 0; grid-gap: 22px 14px; }
+html.tv .load-more { margin-top: 18px; text-align: center; }
 
-/* ---------- 焦点环 ---------- */
+/* ---------- 状态占位 ---------- */
+html.tv .state { padding: 44px 20px; color: var(--text-3); }
+html.tv .state .big { font-size: 40px; margin-bottom: 8px; opacity: .75; }
+html.tv .state .t { font-size: 18px; font-weight: 600; color: var(--text-2); margin-bottom: 6px; }
+html.tv .state .m { font-size: 14.5px; max-width: 520px; }
+html.tv .spinner { width: 22px; height: 22px; border-top-color: var(--accent); }
+html.tv .loading-row { display: flex; align-items: center; justify-content: center; padding: 28px 18px; gap: 0; color: var(--text-3); font-size: 15px; }
+html.tv .loading-row > * + * { margin-left: 10px; }
+
+/* ---------- 启动页 ---------- */
+html.tv .splash { gap: 0; background: radial-gradient(900px 520px at 50% 32%, #103247 0%, #05070b 66%); }
+html.tv .splash > * + * { margin-top: 14px; }
+html.tv .splash img { width: 180px; height: 180px; border-radius: 40px; margin-bottom: 4px; box-shadow: 0 26px 60px rgba(0, 0, 0, 0.6); }
+html.tv .splash .tag { font-size: 15px; letter-spacing: 4px; color: var(--text-3); font-weight: 500; }
+html.tv .splash .st { font-size: 14px; gap: 0; color: var(--text-2); margin-top: 4px; }
+html.tv .splash .st > * + * { margin-left: 8px; }
+
+/* ---------- 弹层与详情 ---------- */
+html.tv .sheet-mask { display: flex; align-items: center; justify-content: center; padding: 28px 36px; background: rgba(0, 0, 0, 0.64); }
+html.tv .sheet {
+  max-width: 1120px; max-height: 90vh; padding: 28px 32px 30px; border-radius: 26px;
+  background: #1c1c1e; background-image: none;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow: 0 40px 100px rgba(0, 0, 0, 0.72);
+}
+html.tv .sheet .close {
+  width: 40px; height: 40px; top: 16px; right: 18px; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.10); color: var(--text-2); font-size: 16px;
+}
+html.tv .sheet .close:hover { background: rgba(255, 255, 255, 0.16); color: var(--text); }
+html.tv .detail-top { display: flex; gap: 0; }
+html.tv .detail-top .poster {
+  flex: 0 0 224px; width: 224px; height: 299px; aspect-ratio: auto; margin-right: 28px;
+  border-radius: 18px; overflow: hidden; background: #15171c; box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
+}
+html.tv .detail-top .poster img { width: 100%; height: 100%; object-fit: cover; }
+html.tv .detail-info h2 { margin: 0 0 10px; font-size: 30px; font-weight: 700; letter-spacing: -0.3px; line-height: 1.2; }
+html.tv .detail-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0; margin-bottom: 12px; font-size: 14.5px; color: var(--text-2); }
+html.tv .detail-meta > * { margin-right: 9px; margin-bottom: 4px; }
+html.tv .detail-intro { font-size: 15px; line-height: 1.75; color: var(--text-2); }
+html.tv .detail-people { margin-top: 8px; font-size: 14.5px; color: var(--text-3); }
+html.tv .detail-actions { display: flex; flex-wrap: wrap; gap: 0; margin-top: 18px; }
+html.tv .detail-actions > * { margin-right: 12px; margin-bottom: 8px; }
+html.tv .detail-actions .btn.primary { padding: 11px 28px; font-size: 16px; }
+html.tv .detail-block { margin-top: 24px; }
+html.tv .detail-block h4 { font-size: 17px; font-weight: 600; margin: 0 0 10px; color: var(--text); }
+html.tv .ep-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 0; grid-gap: 10px; max-height: 226px; overflow-y: auto; padding-right: 4px; }
+html.tv .ep { padding: 10px 8px; border-radius: 10px; font-size: 14.5px; background: rgba(255, 255, 255, 0.08); color: var(--text-2); }
+html.tv .ep:hover { background: rgba(255, 255, 255, 0.14); color: var(--text); }
+
+/* ---------- 播放器 ---------- */
+html.tv .player-head { padding: 14px 28px; gap: 0; }
+html.tv .player-head > * + * { margin-left: 12px; }
+html.tv .player-head .back {
+  gap: 0; padding: 8px 18px; border-radius: 999px; font-size: 15px; font-weight: 600;
+  background: rgba(28, 28, 30, 0.78); border: 1px solid rgba(255, 255, 255, 0.10); color: var(--text);
+}
+html.tv .player-head .back > * + * { margin-left: 6px; }
+html.tv .player-head .pt { font-size: 18px; font-weight: 600; }
+html.tv .player-head .pt small { font-size: 14px; font-weight: 400; margin-left: 8px; color: var(--text-2); }
+html.tv .player-panel { background: #111113; border-top: 1px solid rgba(255, 255, 255, 0.08); padding: 14px 28px 16px; max-height: 36vh; }
+html.tv .player-panel .pline { display: flex; align-items: center; gap: 0; margin-bottom: 10px; }
+html.tv .player-panel .pline > * + * { margin-left: 14px; }
+html.tv .player-panel .pline .lb { flex: 0 0 auto; font-size: 14.5px; color: var(--text-3); }
+html.tv .player-panel .chips > * { margin-bottom: 0; }
+html.tv .player-panel .chip { padding: 7px 15px; font-size: 14px; }
+html.tv .player-status { gap: 0; font-size: 17px; background: rgba(0, 0, 0, 0.55); }
+html.tv .player-status > * + * { margin-top: 12px; }
+html.tv .ps-actions { display: flex; margin-top: 4px; }
+html.tv .ps-actions .btn + .btn { margin-left: 10px; }
+
+/* ---------- 搜索页 ---------- */
+html.tv .search-big { display: flex; gap: 0; margin-bottom: 16px; }
+html.tv .search-big > * + * { margin-left: 10px; }
+html.tv .search-big input {
+  height: 50px; padding: 0 22px; border-radius: 999px; font-size: 17px;
+  background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.10);
+}
+html.tv .search-big .btn.primary { height: 50px; padding: 0 28px; font-size: 16px; }
+html.tv .kw-block { margin-bottom: 18px; }
+html.tv .kw-block h4 { margin: 0 0 9px; font-size: 17px; font-weight: 600; display: flex; align-items: center; justify-content: space-between; }
+html.tv .kw-block h4 button { font-size: 14px; font-weight: 500; color: var(--accent); padding: 4px 6px; }
+
+/* ---------- 我的 ---------- */
+html.tv .mine-head { display: flex; align-items: center; gap: 0; margin-bottom: 16px; }
+html.tv .mine-head > * + * { margin-left: 16px; }
+html.tv .mine-head img { width: 68px; height: 68px; border-radius: 18px; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45); }
+html.tv .mine-head .ttl { font-size: 20px; font-weight: 700; letter-spacing: 0.5px; }
+html.tv .mine-head .pills { display: flex; flex-wrap: wrap; align-items: center; gap: 0; margin-top: 7px; }
+html.tv .mine-head .pills > * { margin-right: 8px; margin-bottom: 4px; }
+html.tv .mine-head .pills > span:last-child { font-size: 13px !important; color: var(--text-3) !important; }
+html.tv .mine-tabs { display: flex; align-items: center; gap: 0; margin-bottom: 14px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); padding-bottom: 10px; }
+html.tv .mine-tabs > * + * { margin-left: 6px; }
+html.tv .mine-tabs .sp { flex: 1; }
+html.tv .mine-tabs button.mt {
+  padding: 8px 17px; border-radius: 999px; font-size: 14.5px; font-weight: 600;
+  color: var(--text-2); background: rgba(255, 255, 255, 0.08);
+}
+html.tv .mine-tabs button.mt.on { color: var(--tv-accent-soft); background: rgba(100, 210, 255, 0.16); box-shadow: inset 0 0 0 1px rgba(100, 210, 255, 0.40); }
+
+/* ---------- Toast ---------- */
+html.tv .toast {
+  bottom: 44px; padding: 11px 22px; border-radius: 999px; font-size: 15px;
+  background: rgba(44, 44, 46, 0.94); border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+}
+
+/* ---------- 焦点：tvOS 式放大 + 青色光环 ---------- */
 html.tv .tv-focus {
-  outline: 3px solid #8df0fb !important;
-  outline-offset: 3px;
-  box-shadow: 0 0 0 5px rgba(62, 198, 216, 0.28), 0 0 30px rgba(62, 198, 216, 0.55) !important;
+  outline: 3px solid var(--tv-focus) !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px rgba(100, 210, 255, 0.20), 0 0 26px rgba(100, 210, 255, 0.32) !important;
   position: relative;
-  z-index: 4;
+  z-index: 5;
   border-radius: 12px;
-  transition: outline-color .12s, box-shadow .12s, transform .16s;
+  transition: outline-color .12s ease, box-shadow .16s ease, transform .2s cubic-bezier(.22, .9, .3, 1);
 }
 html.tv button.tv-focus,
 html.tv .chip.tv-focus,
 html.tv .btn.tv-focus,
 html.tv .more.tv-focus { border-radius: 999px; }
-html.tv .ep.tv-focus { border-radius: 11px; }
+html.tv .ep.tv-focus { border-radius: 10px; }
 html.tv input.tv-focus { border-radius: 999px; }
+/* 搜索框：焦点环画在胶囊容器上，而不是内部矩形输入框 */
+html.tv .searchbox input.tv-focus { outline: none !important; box-shadow: none !important; }
+html.tv .searchbox:focus-within {
+  border-color: var(--tv-focus);
+  box-shadow: 0 0 0 3px rgba(100, 210, 255, 0.32), 0 0 22px rgba(100, 210, 255, 0.30);
+}
+html.tv .search-big input.tv-focus {
+  outline: none !important;
+  border-color: var(--tv-focus);
+  box-shadow: 0 0 0 3px rgba(100, 210, 255, 0.32), 0 0 22px rgba(100, 210, 255, 0.30) !important;
+}
+/* 绝对定位的控件保持原定位（通用规则里的 relative 会挪走它们） */
+html.tv .sheet .close.tv-focus,
+html.tv .fav-remove.tv-focus { position: absolute; }
 html.tv .card.tv-focus {
   outline: none !important;
   box-shadow: none !important;
-  border-radius: 14px;
+  border-radius: 12px;
+  z-index: 6;
 }
 html.tv .card.tv-focus .poster {
-  transform: translateY(-5px) scale(1.035);
-  box-shadow: 0 0 0 3px #8df0fb, 0 0 0 6px rgba(62, 198, 216, 0.25), 0 0 34px rgba(62, 198, 216, 0.55), 0 16px 36px rgba(0, 0, 0, 0.55);
+  transform: translateY(-6px) scale(1.055);
+  box-shadow: 0 0 0 3px var(--tv-focus), 0 0 0 7px rgba(100, 210, 255, 0.22),
+              0 14px 40px rgba(100, 210, 255, 0.30), 0 18px 42px rgba(0, 0, 0, 0.60);
 }
-html.tv .card.tv-focus .name { color: #bdf3fb; }
-html.tv .fav-remove.tv-focus { outline-offset: 1px; }
+html.tv .card.tv-focus .name { color: var(--tv-accent-soft); }
 html.tv .player-head { z-index: 10; }
 html.tv video.tv-focus {
   position: static;   /* 不建立新的层叠上下文，避免盖住绝对定位的返回栏 */
   z-index: auto;
-  outline: 3px solid #8df0fb !important;
+  outline: 3px solid var(--tv-focus) !important;
   outline-offset: -3px;
   box-shadow: none !important;
   border-radius: 0 !important;
 }
 
-/* ---------- 旧版 WebView 兼容（实测 Android 8 电视盒子为 Chromium 62：无 flex gap / aspect-ratio） ---------- */
-html.tv .grid { grid-gap: 28px 20px; }
-html.tv .ep-grid { grid-gap: 10px; }
-
-/* 卡片海报：旧内核不认 aspect-ratio，用 padding-bottom 占位 + 绝对定位图片兜底 */
-html.tv .card .poster { aspect-ratio: auto; height: 0; padding-bottom: 133.3333%; }
-html.tv .card .poster img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
-html.tv .detail-top .poster { flex: 0 0 230px; width: 230px; height: 307px; aspect-ratio: auto; }
-
-/* flex gap → margin（先 gap:0 清掉新版内核的 gap，避免双倍间距） */
-html.tv .topbar { gap: 0; }
-html.tv .topbar > .brand, html.tv .topbar > .searchbox { margin-right: 18px; }
-html.tv .brand { gap: 0; }
-html.tv .brand img { margin-right: 10px; }
-html.tv .searchbox { gap: 0; }
-html.tv .searchbox input { margin-right: 8px; }
-html.tv .nav { gap: 0; }
-html.tv .nav button + button { margin-left: 8px; }
-html.tv .page-title { gap: 0; }
-html.tv .page-title .sub { margin-left: 10px; }
-html.tv .chips { gap: 0; }
-html.tv .chips > * { margin-right: 10px; margin-bottom: 10px; }
-html.tv .player-panel .chips > * { margin-bottom: 0; }
-html.tv .section-head h3 { gap: 0; }
-html.tv .section-head h3::before { margin-right: 10px; }
-html.tv .row-scroll { gap: 0; }
-html.tv .row-scroll .card { margin-right: 18px; }
-html.tv .loading-row { gap: 0; }
-html.tv .loading-row > * + * { margin-left: 10px; }
-html.tv .splash { gap: 0; }
-html.tv .splash > * + * { margin-top: 16px; }
-html.tv .splash .st { gap: 0; }
-html.tv .splash .st > * + * { margin-left: 8px; }
-html.tv .detail-top { gap: 0; }
-html.tv .detail-top > .poster { margin-right: 30px; }
-html.tv .detail-meta { gap: 0; }
-html.tv .detail-meta > * { margin-right: 9px; }
-html.tv .detail-actions { gap: 0; }
-html.tv .detail-actions > * { margin-right: 14px; }
-html.tv .player-head { gap: 0; }
-html.tv .player-head > * + * { margin-left: 12px; }
-html.tv .player-head .back { gap: 0; }
-html.tv .player-head .back > * + * { margin-left: 6px; }
-html.tv .player-status { gap: 0; }
-html.tv .player-status > * + * { margin-top: 12px; }
-html.tv .player-panel .pline { gap: 0; }
-html.tv .player-panel .pline > * + * { margin-left: 14px; }
-html.tv .search-big { gap: 0; }
-html.tv .search-big > * + * { margin-left: 10px; }
-html.tv .mine-head { gap: 0; }
-html.tv .mine-head > * + * { margin-left: 16px; }
-html.tv .mine-head .pills { gap: 0; }
-html.tv .mine-head .pills > * { margin-right: 8px; }
-html.tv .mine-tabs { gap: 0; }
-html.tv .mine-tabs > * + * { margin-left: 6px; }
-
-/* 电视端不显示滚动条 */
-html.tv ::-webkit-scrollbar { width: 0; height: 0; }
+/* ---------- 无障碍：减少动态效果 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  html.tv .card .poster,
+  html.tv .tv-focus { transition: none; }
+  html.tv .card.tv-focus .poster { transform: none; }
+}
