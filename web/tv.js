@@ -277,6 +277,8 @@
   window.__mujianResetFocus = function () {
     editing = null;
     setPassthrough(false);
+    var stale = doc.querySelectorAll('.tv-focus');
+    for (var i = 0; i < stale.length; i++) stale[i].classList.remove('tv-focus');
     cur = null; lastKey = ''; lastBodyEl = null;
     setTimeout(function () { ensureFocus(); }, 60);
   };
