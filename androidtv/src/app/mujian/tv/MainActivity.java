@@ -37,13 +37,13 @@ import java.nio.charset.StandardCharsets;
  *
  * 与手机版（app.mujian.android）共用同一套 Web 客户端（assets/www），区别：
  * 1. UA 追加 "MujianTV/<版本>"，页面里的 web/tv.js 据此启用遥控器焦点导航与十尺样式；
- * 2. 拦截遥控器方向键 / 确定键 / 媒体键，转成 window.__mujianRemote('up'|'down'|'left'|'right'|'ok'|'play'|'pause'|'playpause'|'cancel')；
+ * 2. 拦截遥控器方向键 / 确定键 / 菜单键 / 频道键 / 媒体键，转成 window.__mujianRemote('up'|'down'|'left'|'right'|'ok'|'menu'|'play'|'pause'|'playpause'|'cancel')；
  * 3. 输入框聚焦时由页面通知原生「按键直通」，方向键交还给输入法；返回键先退出输入态，再走 M.back()；
  * 4. 全屏沉浸（隐藏系统栏），横屏。
  */
 public class MainActivity extends Activity {
     private static final String START_URL = "file:///android_asset/www/index.html";
-    private static final String TV_VERSION = "2.3.11";
+    private static final String TV_VERSION = "2.4.0";
     private WebView web;
     private volatile boolean keyPassthrough = false; // true = 输入中，方向键交还 WebView / 输入法
     private final Handler imeHandler = new Handler(Looper.getMainLooper());
@@ -158,6 +158,9 @@ public class MainActivity extends Activity {
             case KeyEvent.KEYCODE_DPAD_CENTER:
             case KeyEvent.KEYCODE_ENTER:
             case KeyEvent.KEYCODE_NUMPAD_ENTER: act = "ok"; break;
+            case KeyEvent.KEYCODE_MENU: act = "menu"; break;
+            case KeyEvent.KEYCODE_CHANNEL_UP: act = "up"; break;
+            case KeyEvent.KEYCODE_CHANNEL_DOWN: act = "down"; break;
             case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: act = "playpause"; break;
             case KeyEvent.KEYCODE_MEDIA_PLAY: act = "play"; break;
             case KeyEvent.KEYCODE_MEDIA_PAUSE: act = "pause"; break;

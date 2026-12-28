@@ -38,7 +38,7 @@
     try { if (Math.abs(scrollYNow() - lockY) > 0.5) window.scrollTo(0, lockY); } catch (e) {}
   }
   function syncOverlayLock() {
-    var on = !!doc.querySelector('#detailHost:not(:empty), #playerHost:not(:empty), #topicHost:not(:empty), #tvSettingsHost:not(:empty)');
+    var on = !!doc.querySelector('#detailHost:not(:empty), #playerHost:not(:empty), #topicHost:not(:empty), #tvSettingsHost:not(:empty), #tvDialogHost:not(:empty), #tvMenuHost:not(:empty)');
     if (on === overlayOpen) return;
     overlayOpen = on;
     root.classList.toggle('overlay-open', on);
@@ -52,12 +52,16 @@
 
   function scope() {
     syncOverlayLock();
+    var sh = doc.querySelector('#tvSettingsHost');
+    if (sh && sh.children.length) return sh;
+    var dg = doc.querySelector('#tvDialogHost');
+    if (dg && dg.children.length) return dg;
+    var mh = doc.querySelector('#tvMenuHost');
+    if (mh && mh.children.length) return mh;
     var ph = doc.querySelector('#playerHost');
     if (ph && ph.children.length) return ph;
     var th = doc.querySelector('#topicHost');
     if (th && th.children.length) return th;
-    var sh = doc.querySelector('#tvSettingsHost');
-    if (sh && sh.children.length) return sh;
     var dh = doc.querySelector('#detailHost');
     if (dh && dh.children.length) return dh;
     var sp = doc.querySelector('#splash');
@@ -141,7 +145,7 @@
     syncOverlayLock();
     // 先批量读几何再改 class，避免「写样式 → 读位置」触发同步重排
     var inPlayer = el.closest && el.closest('#playerHost');
-    var side = el.closest && el.closest('.filter-side');
+    var side = el.closest && el.closest('.filter-side, .tv-menu-left');
     var sheet = el.closest && el.closest('.sheet');
     var er = (!noScroll && !inPlayer) ? rectOf(el) : null;
     var dy = 0, dx = 0, sideDy = 0, sr = null, scrollTop = 0;
@@ -201,11 +205,15 @@
         try { el.click(); } catch (e) {}
       }
     }
+    // 焦点落到频道卡片上时通知 TV 信号源模块，稍后自动起静音预览
+    try { if (window.TvSource && window.TvSource.onFocus) window.TvSource.onFocus(el); } catch (e) {}
   }
 
   function defaultFor(sc) {
     var sels;
-    if (sc.id === 'playerHost') sels = ['#video', '[data-act="player-back"]', '[data-act="pretry"]', 'button'];
+    if (sc.id === 'playerHost') sels = ['#playerStatus .btn', '#video', '[data-act="player-back"]', 'button'];
+    else if (sc.id === 'tvMenuHost') sels = ['.tv-channel.cur', '.tv-channel', '.tv-err-btns .btn.primary', '.tv-cats .chip', '.tv-menu-headbtns button', 'button'];
+    else if (sc.id === 'tvDialogHost') sels = ['[data-act="tv-confirm-cancel"]', 'button'];
     else if (sc.id === 'detailHost') sels = ['[data-act="detail-play"]:not([disabled])', '[data-act="detail-retry"]', '.ep', '[data-act="detail-close"]', 'button'];
     else if (sc.id === 'topicHost') sels = ['.card', '[data-act="topic-close"]', 'button'];
     else if (sc.id === 'tvSettingsHost') sels = ['#tvSourceInput', '[data-act="tv-settings-save"]', '[data-act="tv-settings-resume"]', 'button'];
@@ -250,7 +258,7 @@
   });
   mo.observe(doc.body, { childList: true, subtree: true });
 
-  var REGIONS = ['.filter-side', '.filter-main', '.topbar', '.mine-tabs', '.tv-cats', '.tv-grid', '.sheet', '#detailHost', '#playerHost', '.page'];
+  var REGIONS = ['.filter-side', '.filter-main', '.topbar', '.mine-tabs', '.tv-menu-head', '.tv-menu-left', '.tv-cats', '.tv-grid', '.sheet', '#detailHost', '#playerHost', '.page'];
   function regionOf(el) {
     for (var i = 0; i < REGIONS.length; i++) {
       var a = el.closest && el.closest(REGIONS[i]);
@@ -492,6 +500,8 @@
 
   window.__mujianRemote = function (act) {
     resetRects();
+    // TV 观看态：上下换台 / 左右换片源 / 确定、菜单键调出菜单，由 TvSource 直接消费
+    try { if (window.TvSource && window.TvSource.remote && window.TvSource.remote(act)) return true; } catch (e) {}
     switch (act) {
       case 'up': move('up'); break;
       case 'down': move('down'); break;
@@ -503,6 +513,7 @@
       case 'pause': doPause(); break;
       case 'cancel': return cancel();
       case 'imeclosed': return cancel();   // 原生监测到输入法收起（含返回键被输入法消费的情况）
+      case 'menu': break;
       case 'home': ensureFocus(); break;
       default: break;
     }

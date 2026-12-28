@@ -979,12 +979,17 @@
 
   function go(section) {
     if (S.section === 'home' && section === 'home') { render(); return; }
+    // 离开 TV 栏目：收掉观看态播放器 / 频道菜单 / 确认弹窗，恢复顶栏与页面
+    if (section !== 'tv' && window.TvSource && window.TvSource.leave) window.TvSource.leave();
     S.section = section;
     if (section === 'filter') ensureFilter();
     if (section === 'search') ensureSearchInit();
     render();
     window.scrollTo(0, 0);
-    if (section === 'tv' && window.TvSource && window.TvSource.ensure) window.TvSource.ensure();
+    if (section === 'tv' && window.TvSource) {
+      if (window.TvSource.ensure) window.TvSource.ensure();
+      if (window.TvSource.enter) window.TvSource.enter();
+    }
   }
 
   // ---------- 事件（委托） ----------

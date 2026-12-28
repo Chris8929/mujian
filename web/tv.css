@@ -468,6 +468,108 @@ html.tv .tv-select-opt:hover { background: rgba(255, 255, 255, 0.08); color: var
 html.tv .tv-select-opt.on { color: var(--tv-accent-soft); background: rgba(100, 210, 255, 0.14); }
 html.tv .tv-select-opt i { font-style: normal; font-size: 15px; color: var(--tv-accent-soft); }
 
+/* ---------- TV 观看态（进入 TV 即全屏看电视，顶栏/底栏隐藏） ---------- */
+html.tv.tv-watching .topbar,
+html.tv.tv-watching #tabbar,
+html.tv.tv-watching #view { display: none !important; }
+html.tv.tv-watching body { background: #000; }
+html.tv .tv-live-player { background: #000; }
+html.tv .tv-live-player .player-stage { background: #000; }
+html.tv .tv-live-player .player-stage video { object-fit: contain; }
+html.tv .tv-live-player video.tv-focus {
+  outline: none !important;
+  box-shadow: none !important;
+}
+html.tv .tv-live-player .player-status { font-size: 19px; background: rgba(0, 0, 0, 0.62); }
+html.tv .tv-live-player .ps-ic { font-size: 30px; }
+html.tv .tv-live-player .ps-actions .btn { padding: 9px 20px; font-size: 15px; }
+
+/* 换台 / 换片源 / 缓冲时的角标提示（自动淡出） */
+html.tv .tv-osd {
+  position: absolute; left: 34px; top: 30px; z-index: 3; max-width: 62%;
+  padding: 14px 24px 15px; border-radius: 16px;
+  background: rgba(10, 12, 16, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.46);
+  opacity: 0; pointer-events: none;
+  transition: opacity .25s ease;
+  -webkit-transition: opacity .25s ease;
+}
+html.tv .tv-osd.show { opacity: 1; }
+html.tv .tv-osd .osd-main { font-size: 30px; font-weight: 700; line-height: 1.2; letter-spacing: -0.2px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.tv .tv-osd .osd-sub { margin-top: 4px; font-size: 15px; color: rgba(255, 255, 255, 0.78); }
+
+/* ---------- TV 频道菜单（左侧分类+频道网格，右侧预览小窗） ---------- */
+html.tv .tv-menu {
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 90;
+  display: flex; flex-direction: column;
+  padding: 24px 34px 26px; box-sizing: border-box;
+  background: #05070b;
+  background-image: radial-gradient(1100px 560px at 16% -18%, rgba(36, 132, 160, 0.24), transparent 64%);
+}
+html.tv .tv-menu-head { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+html.tv .tv-menu-title { display: flex; align-items: baseline; font-size: 30px; font-weight: 700; letter-spacing: -0.3px; line-height: 1.15; }
+html.tv .tv-menu-title span { font-size: 15px; font-weight: 400; color: var(--text-3); margin-left: 12px; }
+html.tv .tv-menu-title em { font-style: normal; font-size: 13.5px; font-weight: 400; color: var(--text-3); margin-left: 14px; }
+html.tv .tv-menu-headbtns { display: flex; align-items: center; flex-shrink: 0; }
+html.tv .tv-menu-headbtns .btn { margin-left: 10px; padding: 8px 18px; font-size: 14.5px; }
+html.tv .tv-menu-hint { flex-shrink: 0; font-size: 13px; color: var(--text-3); margin: 2px 0 14px; }
+html.tv .tv-menu-body { flex: 1; min-height: 0; display: flex; align-items: stretch; }
+html.tv .tv-menu-left {
+  flex: 1; min-width: 0; overflow-y: auto; box-sizing: border-box;
+  padding-right: 18px; padding-bottom: 16px;
+}
+html.tv .tv-menu-left .tv-grid { grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); grid-gap: 12px 12px; }
+html.tv .tv-menu-left .tv-group-sec { margin-bottom: 18px; }
+html.tv .tv-menu-left .tv-channel .tvc-top { height: 56px; }
+html.tv .tv-err-btns { display: flex; justify-content: center; margin-top: 14px; }
+html.tv .tv-err-btns .btn { margin: 0 5px; }
+html.tv .tv-channel.cur { border-color: rgba(100, 210, 255, 0.46); background: rgba(100, 210, 255, 0.09); }
+html.tv .tv-channel .tvc-cur {
+  position: absolute; right: 6px; top: 6px; z-index: 2;
+  padding: 1px 7px; border-radius: 6px; font-size: 11px; font-weight: 700;
+  color: #04222a; background: #64d2ff;
+}
+
+/* 右侧预览小窗 */
+html.tv .tv-menu-preview { flex: 0 0 34%; width: 34%; margin-left: 20px; flex-shrink: 0; display: flex; flex-direction: column; }
+html.tv .tv-prev-box {
+  position: relative; width: 100%; height: 0; padding-bottom: 56.25%; border-radius: 18px; overflow: hidden;
+  background: #000; border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.52);
+}
+html.tv .tv-prev-box video { position: absolute; top: 0; left: 0; display: block; width: 100%; height: 100%; object-fit: contain; background: #000; }
+html.tv .tv-prev-status {
+  position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 2;
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  padding: 18px; font-size: 14px; line-height: 1.5; color: rgba(255, 255, 255, 0.74);
+  background: rgba(0, 0, 0, 0.48);
+}
+html.tv .tv-prev-tag {
+  position: absolute; left: 10px; top: 10px; z-index: 3;
+  padding: 2px 9px; border-radius: 6px; font-size: 11.5px; font-weight: 600;
+  color: rgba(255, 255, 255, 0.80); background: rgba(0, 0, 0, 0.62);
+}
+html.tv .tv-prev-name { margin-top: 14px; font-size: 22px; font-weight: 700; letter-spacing: -0.2px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.tv .tv-prev-meta { margin-top: 4px; font-size: 13.5px; color: var(--text-3); }
+
+/* 弹层层级：频道菜单(90) > 观看画面(80) > 设置(100) > 返回确认(110) */
+html.tv #tvSettingsHost .sheet-mask { z-index: 100; }
+html.tv #tvDialogHost .sheet-mask { z-index: 110; }
+
+/* 返回键确认：是否返回影视页 */
+html.tv .tv-confirm-mask { background: rgba(0, 0, 0, 0.72); }
+html.tv .tv-confirm { width: 560px; max-width: 90vw; padding: 30px 34px 28px; text-align: center; }
+html.tv .tv-confirm-ic {
+  width: 54px; height: 54px; line-height: 54px; margin: 0 auto 12px; border-radius: 50%;
+  font-size: 22px; color: var(--tv-accent-soft); background: rgba(100, 210, 255, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(100, 210, 255, 0.34);
+}
+html.tv .tv-confirm h3 { margin: 0 0 8px; font-size: 24px; font-weight: 700; letter-spacing: -0.2px; }
+html.tv .tv-confirm p { margin: 0 0 22px; font-size: 14.5px; line-height: 1.65; color: var(--text-2); }
+html.tv .tv-confirm-btns { display: flex; justify-content: center; }
+html.tv .tv-confirm-btns .btn { margin: 0 6px; padding: 11px 28px; font-size: 16px; }
+
 /* ---------- 无障碍：减少动态效果 ---------- */
 @media (prefers-reduced-motion: reduce) {
   html.tv .card .poster,
