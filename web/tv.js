@@ -17,6 +17,7 @@
   var editing = null;        // 正在编辑的输入框（只有按确定键进入编辑后，才把方向键交给输入法）
   var lastBodyEl = null;     // 全屏页（浏览态）最后一次聚焦的元素，弹层关闭后回到这里
   var booted = false;
+  var overlayOpen = false;   // 弹层打开时锁定背景页面滚动，避免遥控移动焦点把底层页面一起带走
   // 单次按键内复用几何读数，避免同一帧对上百个节点反复 getBoundingClientRect 触发强制重排
   var rectTick = 0;
   function resetRects() { rectTick++; }
@@ -28,11 +29,35 @@
     return r;
   }
 
+  // 弹层打开期间记住背景滚动位置；若页面因聚焦/旧内核 focus 滚动被带动，立刻拉回原位。
+  // 不用 overflow:hidden 锁（Chromium 62 上会直接把滚动位置重置到顶部）。
+  var lockY = 0;
+  function scrollYNow() { return window.pageYOffset || root.scrollTop || doc.body.scrollTop || 0; }
+  function guardScroll() {
+    if (!overlayOpen) return;
+    try { if (Math.abs(scrollYNow() - lockY) > 0.5) window.scrollTo(0, lockY); } catch (e) {}
+  }
+  function syncOverlayLock() {
+    var on = !!doc.querySelector('#detailHost:not(:empty), #playerHost:not(:empty), #topicHost:not(:empty), #tvSettingsHost:not(:empty)');
+    if (on === overlayOpen) return;
+    overlayOpen = on;
+    root.classList.toggle('overlay-open', on);
+    if (on) {
+      lockY = scrollYNow();
+      try { window.addEventListener('scroll', guardScroll, false); } catch (e) {}
+    } else {
+      try { window.removeEventListener('scroll', guardScroll, false); } catch (e) {}
+    }
+  }
+
   function scope() {
+    syncOverlayLock();
     var ph = doc.querySelector('#playerHost');
     if (ph && ph.children.length) return ph;
     var th = doc.querySelector('#topicHost');
     if (th && th.children.length) return th;
+    var sh = doc.querySelector('#tvSettingsHost');
+    if (sh && sh.children.length) return sh;
     var dh = doc.querySelector('#detailHost');
     if (dh && dh.children.length) return dh;
     var sp = doc.querySelector('#splash');
@@ -113,13 +138,21 @@
 
   function focusEl(el, noScroll) {
     if (!el) return;
+    syncOverlayLock();
     // 先批量读几何再改 class，避免「写样式 → 读位置」触发同步重排
     var inPlayer = el.closest && el.closest('#playerHost');
     var side = el.closest && el.closest('.filter-side');
+    var sheet = el.closest && el.closest('.sheet');
     var er = (!noScroll && !inPlayer) ? rectOf(el) : null;
     var dy = 0, dx = 0, sideDy = 0, sr = null, scrollTop = 0;
     if (er) {
-      if (side) {
+      // 弹层（影片介绍 / 专题 / 设置）内的焦点移动只滚弹层自身，绝不滚动背景页面
+      if (sheet) {
+        sr = rectOf(sheet);
+        var spad = 18;
+        if (er.top < sr.top + spad) sideDy = -(sr.top + spad - er.top);
+        else if (er.bottom > sr.bottom - spad) sideDy = er.bottom - (sr.bottom - spad);
+      } else if (side) {
         sr = rectOf(side);
         var pad = 10;
         if (er.top < sr.top + pad) sideDy = -(sr.top + pad - er.top);
@@ -147,7 +180,7 @@
     el.classList.add('tv-focus');
     // 仅「进入编辑态」的输入框才放行按键；方向键路过输入框时仍由遥控导航接管
     if (el !== editing) setPassthrough(false);
-    if (sideDy) side.scrollTop += sideDy;
+    if (sideDy) (sheet || side).scrollTop += sideDy;
     else if (dy || dx) {
       try { window.scrollBy({ top: dy, left: dx, behavior: 'smooth' }); }
       catch (e) { try { window.scrollBy(dx, dy); } catch (x) {} }
@@ -171,9 +204,10 @@
     if (sc.id === 'playerHost') sels = ['#video', '[data-act="player-back"]', '[data-act="pretry"]', 'button'];
     else if (sc.id === 'detailHost') sels = ['[data-act="detail-play"]:not([disabled])', '[data-act="detail-retry"]', '.ep', '[data-act="detail-close"]', 'button'];
     else if (sc.id === 'topicHost') sels = ['.card', '[data-act="topic-close"]', 'button'];
+    else if (sc.id === 'tvSettingsHost') sels = ['#tvSourceInput', '[data-act="tv-settings-save"]', '[data-act="tv-settings-resume"]', 'button'];
     else {
       if (lastBodyEl && doc.contains(lastBodyEl) && enabled(lastBodyEl)) return lastBodyEl;
-      sels = ['#view .card', '#topbar .nav button.on', '#tabbar button.on', '#view button', '#topbar button', 'input'];
+      sels = ['#view .card', '#view .tv-channel', '#topbar .nav button.on', '#tabbar button.on', '#view button', '#topbar button', 'input'];
     }
     for (var i = 0; i < sels.length; i++) {
       var arr = sc.querySelectorAll(sels[i]);
@@ -207,11 +241,12 @@
     }, 40);
   }
   var mo = new MutationObserver(function () {
+    syncOverlayLock();
     if (!cur || !doc.contains(cur) || !enabled(cur) || !scope().contains(cur)) scheduleCheck();
   });
   mo.observe(doc.body, { childList: true, subtree: true });
 
-  var REGIONS = ['.filter-side', '.filter-main', '.topbar', '.mine-tabs', '.sheet', '#detailHost', '#playerHost', '.page'];
+  var REGIONS = ['.filter-side', '.filter-main', '.topbar', '.mine-tabs', '.tv-cats', '.tv-grid', '.sheet', '#detailHost', '#playerHost', '.page'];
   function regionOf(el) {
     for (var i = 0; i < REGIONS.length; i++) {
       var a = el.closest && el.closest(REGIONS[i]);
@@ -228,8 +263,9 @@
       var el = arr[i];
       if (el === cur) continue;
       if (el.contains(cur) && el.tagName === 'VIDEO') continue;
-      // 上移只落在上一行标签，不跳到分组标题旁的「收起/展开」按钮（下移仍可经过它）
-      if (dir === 'up' && el.classList && el.classList.contains('fg-toggle')) continue;
+      // 上移只落在上一行标签，不跳到分组标题旁的「收起/展开」按钮（下移仍可经过它）；
+      // TV 页的「刷新」按钮同理，上移直接回到顶栏
+      if (dir === 'up' && el.classList && (el.classList.contains('fg-toggle') || el.classList.contains('tv-refresh'))) continue;
       var r = rectOf(el);
       var ey = r.top + r.height / 2, ex = r.left + r.width / 2;
       var dy = ey - cy;
@@ -277,6 +313,20 @@
         var sideList = list.filter(function (el) { return (side && side.contains(el)) || (tg && el === tg); });
         if (sideList.length) list = sideList;
       }
+    }
+    // TV 页：焦点在「刷新」上按「右」直接落到顶栏最右侧的「设置」按钮（两者左右几乎对齐）
+    if (dir === 'right' && cur.matches && cur.matches('.tv-refresh')) {
+      var setBtn = doc.querySelector('.tv-set-btn');
+      if (setBtn && enabled(setBtn)) { focusEl(setBtn); return; }
+    }
+    // 设置弹层：信号源输入框按「下」直接落到主按钮「保存并刷新」；启动优先级下拉框按「上」回到「保存并刷新」
+    if (dir === 'down' && cur.id === 'tvSourceInput') {
+      var saveBtn = doc.querySelector('[data-act="tv-settings-save"]');
+      if (saveBtn && enabled(saveBtn)) { focusEl(saveBtn); return; }
+    }
+    if (dir === 'up' && cur.matches && cur.matches('.tv-select')) {
+      var saveBtn2 = doc.querySelector('[data-act="tv-settings-save"]');
+      if (saveBtn2 && enabled(saveBtn2)) { focusEl(saveBtn2); return; }
     }
     // 焦点在「收起/展开筛选」按钮上按「下」：展开时直接落到左侧筛选标签
     if (dir === 'down' && cur.matches && cur.matches('.fm-toggle')) {
@@ -371,6 +421,10 @@
       try { el.focus(); } catch (e) {}
       var b = bridge();
       if (b && b.showIme) { try { b.showIme(); } catch (e) {} }
+      // 个别机型弹出输入法时会扰动页面焦点，稍后把焦点拉回当前输入框
+      setTimeout(function () {
+        if (editing === el && doc.contains(el)) { try { el.focus(); } catch (e) {} }
+      }, 120);
       return;
     }
     if (el.disabled) return;
@@ -406,6 +460,15 @@
     }, 50);
   };
 
+  // 供弹层内部操作（如下拉菜单展开/选择）后把焦点准确放回指定控件
+  window.__mujianFocus = function (sel) {
+    var el = doc.querySelector(sel);
+    if (!el || !enabled(el)) return false;
+    resetRects();
+    focusEl(el);
+    return true;
+  };
+
   // 从桌面再次进入应用：页面回首页的同时把焦点重置到首页默认位置
   window.__mujianResetFocus = function () {
     resetRects();
@@ -430,6 +493,7 @@
       case 'play': doPlay(); break;
       case 'pause': doPause(); break;
       case 'cancel': return cancel();
+      case 'imeclosed': return cancel();   // 原生监测到输入法收起（含返回键被输入法消费的情况）
       case 'home': ensureFocus(); break;
       default: break;
     }

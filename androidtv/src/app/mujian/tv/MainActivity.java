@@ -5,7 +5,11 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Base64;
 import android.util.Log;
 import android.view.KeyEvent;
@@ -39,9 +43,12 @@ import java.nio.charset.StandardCharsets;
  */
 public class MainActivity extends Activity {
     private static final String START_URL = "file:///android_asset/www/index.html";
-    private static final String TV_VERSION = "2.3.10";
+    private static final String TV_VERSION = "2.3.11";
     private WebView web;
     private volatile boolean keyPassthrough = false; // true = 输入中，方向键交还 WebView / 输入法
+    private final Handler imeHandler = new Handler(Looper.getMainLooper());
+    private boolean imeSeen = false;                 // 本轮编辑是否真正见到过输入法弹出
+    private long imeWaitStart = 0L;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -51,6 +58,7 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN);
 
+        WebView.setWebContentsDebuggingEnabled(true);
         web = new WebView(this);
         web.setBackgroundColor(Color.parseColor("#05070B"));
         web.setFocusable(true);
@@ -175,8 +183,53 @@ public class MainActivity extends Activity {
         });
     }
 
+    // ---------- 输入法收起监测 ----------
+    // Android 上输入法可见时返回键会被输入法自己吃掉，页面收不到「退出编辑」的时机；
+    // 这里轮询输入法可见性，一旦从可见变为隐藏（或本机根本没有输入法弹出），就通知页面退出编辑态、恢复遥控导航。
+    private boolean isImeVisible() {
+        if (web == null) return false;
+        if (Build.VERSION.SDK_INT >= 30) {
+            try {
+                android.view.WindowInsets ins = web.getRootWindowInsets();
+                if (ins != null) return ins.isVisible(android.view.WindowInsets.Type.ime());
+            } catch (Throwable t) { /* fall through */ }
+        }
+        // 旧系统（adjustResize 生效）：输入法弹出会把内容视图压矮
+        View root = getWindow().getDecorView();
+        int rh = root.getHeight();
+        int wh = web.getHeight();
+        return rh > 0 && wh > 0 && (rh - wh) > rh / 5;
+    }
+
+    private final Runnable imePoll = new Runnable() {
+        @Override
+        public void run() {
+            if (!keyPassthrough || web == null) { imeHandler.removeCallbacks(this); return; }
+            boolean vis = isImeVisible();
+            long now = SystemClock.uptimeMillis();
+            if (vis) {
+                imeSeen = true;
+            } else if (imeSeen || now - imeWaitStart > 1600) {
+                keyPassthrough = false;
+                imeSeen = false;
+                if (web != null) web.evaluateJavascript("window.__mujianRemote&&window.__mujianRemote('imeclosed')", null);
+                imeHandler.removeCallbacks(this);
+                return;
+            }
+            imeHandler.postDelayed(this, 120);
+        }
+    };
+
+    private void startImeWatch() {
+        imeSeen = false;
+        imeWaitStart = SystemClock.uptimeMillis();
+        imeHandler.removeCallbacks(imePoll);
+        imeHandler.postDelayed(imePoll, 120);
+    }
+
     @Override
     protected void onDestroy() {
+        imeHandler.removeCallbacks(imePoll);
         if (web != null) {
             web.removeJavascriptInterface("AndroidBridge");
             web.destroy();
@@ -254,16 +307,17 @@ public class MainActivity extends Activity {
             keyPassthrough = on;
         }
 
-        /** 在输入框上按确定键时弹出输入法 */
+        /** 在输入框上按确定键时弹出输入法（WebView 已持有焦点时不要再 requestFocus，否则页面输入框焦点会被抢走） */
         @JavascriptInterface
         public void showIme() {
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
                     if (web == null) return;
-                    web.requestFocus();
+                    if (!web.hasFocus()) web.requestFocus();
                     InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
                     if (imm != null) imm.showSoftInput(web, InputMethodManager.SHOW_FORCED);
+                    startImeWatch();
                 }
             });
         }

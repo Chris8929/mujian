@@ -739,6 +739,8 @@
 
   function renderPlayerHost() {
     var host = $('#playerHost'); if (!host) return;
+    // 电视信号源频道播放占用同一宿主，互不覆盖
+    if (window.TvSource && window.TvSource.isPlaying && window.TvSource.isPlaying()) return;
     var p = S.player;
     if (!p) { host.innerHTML = ''; return; }
     var line = currentLine(), ep = currentEp();
@@ -866,6 +868,7 @@
   try { var _tv = /MujianTV\/([0-9.]+)/.exec(navigator.userAgent || ''); if (_tv) APP_VERSION = _tv[1]; } catch (e) {}
 
   var SEC_ORDER = ['home', 'filter', 'search', 'mine'];
+  if (/MujianTV/.test(navigator.userAgent || '')) SEC_ORDER.push('tv');
   var secPanes = {};
   function render() {
     setNav();
@@ -875,6 +878,7 @@
       case 'filter': html = renderFilter(); break;
       case 'search': html = renderSearch(); break;
       case 'mine': html = renderMine(); break;
+      case 'tv': html = window.TvSource ? window.TvSource.render() : ''; break;
     }
     // 四个栏目各自持有持久 DOM：切页只切显示，已渲染过的页面不重建、海报不重载
     for (var i = 0; i < SEC_ORDER.length; i++) {
@@ -941,6 +945,7 @@
     topbar.classList.remove('hidden'); view.classList.remove('hidden'); tabbar.classList.remove('hidden');
     applyHashHooks();
     render();
+    if (window.TvSource && window.TvSource.onAppReady) window.TvSource.onAppReady();
   }
 
   // 调试/截图挂钩（地址栏 hash）：#section=mine / #vod=513267 / #play=513267
@@ -979,6 +984,7 @@
     if (section === 'search') ensureSearchInit();
     render();
     window.scrollTo(0, 0);
+    if (section === 'tv' && window.TvSource && window.TvSource.ensure) window.TvSource.ensure();
   }
 
   // ---------- 事件（委托） ----------
@@ -987,6 +993,10 @@
     var t = e.target.closest ? e.target.closest('[data-act]') : null;
     if (!t) return;
     var act = t.dataset.act, id = t.dataset.id;
+    if (act && act.indexOf('tv-') === 0 && window.TvSource && window.TvSource.handle) {
+      window.TvSource.handle(act, t, e);
+      return;
+    }
     switch (act) {
       case 'go': go(t.dataset.s); break;
       case 'channel': pickChannel(parseInt(id, 10) || 0); break;
@@ -1131,6 +1141,7 @@
   // Esc 关闭浮层
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
+    if (window.TvSource && window.TvSource.escape && window.TvSource.escape()) return;
     if (S.player) { closePlayer(); renderDetailHost(); }
     else if (S.topic) { S.topic = null; renderTopicHost(); }
     else if (S.detail.vodId) closeDetail();
@@ -1140,6 +1151,7 @@
   window.M = {
     go: go,
     back: function () {
+      if (window.TvSource && window.TvSource.escape && window.TvSource.escape()) return true;
       if (S.player) { closePlayer(); renderDetailHost(); return true; }
       if (S.topic) { S.topic = null; renderTopicHost(); return true; }
       if (S.detail.vodId) { closeDetail(); return true; }
@@ -1147,6 +1159,8 @@
     },
     retryBoot: function () { boot(); },
     searchTop: function () { var i = $('#topSearch'); submitSearch(i ? i.value : ''); },
+    toast: toast,
+    bridgeLoader: AndroidBridgeLoader,
     state: S
   };
 

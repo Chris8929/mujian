@@ -33,7 +33,9 @@
       <button data-s="filter" onclick="M.go('filter')">筛选</button>
       <button data-s="search" onclick="M.go('search')">搜索</button>
       <button data-s="mine" onclick="M.go('mine')">我的</button>
+      <button class="tv-only" data-s="tv" onclick="M.go('tv')">TV</button>
     </nav>
+    <button class="tv-only tv-set-btn" data-act="tv-settings" title="信号源设置">⚙ 设置</button>
   </header>
 
   <!-- 主区域 -->
@@ -55,6 +57,7 @@
   <script src="config.js"></script>
   <script src="api.js"></script>
   <script src="app.js"></script>
+  <script src="tvsource.js"></script>
   <script src="tv.js"></script>
 </body>
 </html>
