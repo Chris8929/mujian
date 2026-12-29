@@ -395,3 +395,29 @@ html.and-lite .mine-head .ttl { font-size: 16px; letter-spacing: 1.5px; }
 html.and-lite .mine-head .pills { gap: 6px 8px; margin-top: 6px; align-content: center; }
 html.and-lite .mine-head .pills .pill { white-space: nowrap; }
 html.and-lite .mine-head .pills > span:last-child { font-size: 11.5px; line-height: 1.45; color: var(--text-3); }
+
+/* 缓冲 / 加载界面：背景改用当前影片的展示图（模糊压暗铺满），不再是一整片灰黑底 */
+html.and-lite .pp-bg {
+  position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 1; overflow: hidden;
+  opacity: 0; transition: opacity .25s ease; pointer-events: none; background: #0a1424;
+}
+html.and-lite .pp.is-loading .pp-bg { opacity: 1; }
+html.and-lite .pp-bg img, html.and-lite .ph-bg img {
+  display: block; width: 100%; height: 100%; object-fit: cover;
+  filter: blur(6px) brightness(0.68) saturate(1.1); transform: scale(1.08);
+}
+html.and-lite .pp-bg::after, html.and-lite .ph-bg::after {
+  content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0;
+  background: radial-gradient(ellipse at center, rgba(4, 10, 20, 0) 0%, rgba(4, 10, 20, 0.38) 100%);
+}
+html.and-lite .pp-status { background: rgba(0, 0, 0, 0.08); text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75); }
+html.and-lite .pp-status .spinner { filter: drop-shadow(0 1px 6px rgba(0, 0, 0, 0.5)); }
+html.and-lite .ph-load .ph-bg {
+  position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 0; overflow: hidden;
+  opacity: 0; background: #0a1424;
+}
+html.and-lite .ph-load.has-cover .ph-bg { opacity: 1; }
+html.and-lite .ph-load.has-cover { background: #050a14; }
+html.and-lite .ph-load > * { position: relative; z-index: 1; }
+html.and-lite .ph-load > .ph-bg { position: absolute; z-index: 0; }
+html.and-lite .ph-load.has-cover .ph-err .t { text-shadow: 0 1px 6px rgba(0, 0, 0, 0.65); }

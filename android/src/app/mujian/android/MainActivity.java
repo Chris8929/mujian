@@ -45,6 +45,8 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         requestWindowFeature(Window.FEATURE_NO_TITLE);
+        // 应用界面默认锁定竖屏，不随陀螺仪转动；播放器打开期间才通过 Bridge.setOrientation 放开
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
 
         web = new WebView(this);
         web.setBackgroundColor(Color.parseColor("#0A1424"));
@@ -164,7 +166,12 @@ public class MainActivity extends Activity {
     // ---------- JS 桥 ----------
 
     public class Bridge {
-        /** 页面控制屏幕方向：landscape（横屏全屏）/ portrait（回竖屏）/ auto（跟随系统） */
+        /**
+         * 页面控制屏幕方向：
+         *   landscape —— 锁定横屏（全屏播放，允许随传感器翻转上下）
+         *   sensor    —— 跟随传感器（仅在播放器打开期间使用，转横屏自动全屏，不受系统自动旋转开关影响）
+         *   portrait / 其它 —— 锁定竖屏（应用列表等界面默认，退出播放后恢复）
+         */
         @JavascriptInterface
         public void setOrientation(final String mode) {
             runOnUiThread(new Runnable() {
@@ -172,10 +179,10 @@ public class MainActivity extends Activity {
                 public void run() {
                     if ("landscape".equals(mode)) {
                         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
-                    } else if ("portrait".equals(mode)) {
-                        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+                    } else if ("sensor".equals(mode)) {
+                        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
                     } else {
-                        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+                        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
                     }
                 }
             });

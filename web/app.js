@@ -90,7 +90,7 @@
     var rm = extra === 'fav'
       ? '<button class="fav-remove" data-act="fav-remove" data-id="' + attr(v.vodId) + '">取消收藏</button>'
       : (extra === 'hist' ? '<button class="fav-remove" data-act="hist-remove" data-id="' + attr(v.vodId) + '">移出</button>' : '');
-    return '<div class="card" data-act="card" data-id="' + attr(v.vodId) + '">' +
+    return '<div class="card" data-act="card" data-id="' + attr(v.vodId) + '" data-cov="' + attr(cv) + '">' +
       '<div class="poster"><div class="ph">▶</div>' +
       (cv ? '<img loading="lazy" src="' + attr(cv) + '" alt="" onerror="this.style.display=\'none\'">' : '') +
       (ct ? '<span class="corner">' + esc(ct) + '</span>' : '') +
@@ -510,9 +510,9 @@
   }
 
   // ---------- 详情 ----------
-  function openDetail(vodId) {
+  function openDetail(vodId, coverUrl) {
     // 安卓手机版：不展示详情页，点卡片直接按第一条线路 + 第一档清晰度播放
-    if (AND_LITE) { openPhonePlay(vodId); return; }
+    if (AND_LITE) { openPhonePlay(vodId, coverUrl); return; }
     var d = S.detail;
     d.vodId = vodId; d.data = null; d.loading = true; d.error = null; d.lineIdx = 0;
     d.guesses = []; d.guessNextVal = ''; d.guessHasNext = false; d.introOpen = false;
@@ -530,17 +530,19 @@
   }
   function closeDetail() {
     closePlayer();
-    S.detail.vodId = 0; S.detail.data = null;
+    S.detail.vodId = 0; S.detail.data = null; S.detail.cover = '';
     renderDetailHost();
   }
   // 安卓手机版直通播放：静默拉详情 → 立刻起播，不渲染详情界面
-  function openPhonePlay(vodId) {
+  function openPhonePlay(vodId, coverUrl) {
     var d = S.detail;
     d.vodId = vodId; d.data = null; d.loading = true; d.error = null; d.lineIdx = 0;
+    d.cover = coverUrl || '';
     renderPlayerHost();
     Api.vodDetail(vodId).then(function (data) {
       if (d.vodId !== vodId) return;
       d.data = data; d.loading = false;
+      if (data && data.coverImg) d.cover = data.coverImg;
       var lines = (data && data.playerList) || [];
       var okLine = 0;
       for (var i = 0; i < lines.length; i++) { if (lines[i] && (lines[i].epList || []).length) { okLine = i; break; } }
@@ -558,7 +560,7 @@
   }
   function cancelPhonePlay() {
     playToken++;
-    S.detail.vodId = 0; S.detail.data = null; S.detail.loading = false; S.detail.error = null;
+    S.detail.vodId = 0; S.detail.data = null; S.detail.loading = false; S.detail.error = null; S.detail.cover = '';
     renderPlayerHost();
   }
   function loadGuesses(more) {
@@ -857,9 +859,11 @@
   function phonePlayerHtml(p) {
     var line = currentLine(), ep = currentEp();
     var sub = [ep && ep.epName, p.resName].filter(Boolean).join(' · ');
+    var cov = cover(p.vod);
     return '<div class="pp" id="phonePlayer">' +
       '<div class="pp-stage" id="playerStage" data-act="pp-stage">' +
         '<video id="video" playsinline webkit-playsinline preload="auto"></video>' +
+        '<div class="pp-bg" aria-hidden="true">' + (cov ? '<img src="' + attr(cov) + '" alt="" onerror="this.style.display=\'none\'">' : '') + '</div>' +
         '<div class="pp-status" id="playerStatus"></div>' +
       '</div>' +
       '<div class="pp-hud" id="ppHud" data-act="pp-stage">' +
@@ -1003,6 +1007,8 @@
   }
   function ppAfterRender() {
     clearTimeout(ppHudTimer); ppHudTimer = null; ppHudOn = false; ppSheetOpen = false; ppFsState = null; ppPending = null;
+    // 播放期间交给传感器：转成横屏自动进全屏（不依赖系统自动旋转开关）
+    try { if (window.AndroidBridge && AndroidBridge.setOrientation) AndroidBridge.setOrientation('sensor'); } catch (e) {}
     var v = document.getElementById('video');
     if (v) {
       v.addEventListener('play', ppSyncPlayIcon);
@@ -1020,11 +1026,15 @@
     try {
       if (window.AndroidBridge) {
         if (AndroidBridge.setFullscreen) AndroidBridge.setFullscreen(false);
-        if (AndroidBridge.setOrientation) AndroidBridge.setOrientation('auto');
+        // 退出播放：锁回竖屏，列表界面不再随陀螺仪转动
+        if (AndroidBridge.setOrientation) AndroidBridge.setOrientation('portrait');
       }
     } catch (e) {}
   }
 
+  function phBgHtml(coverUrl) {
+    return '<div class="ph-bg" aria-hidden="true">' + (coverUrl ? '<img src="' + attr(coverUrl) + '" alt="" onerror="this.style.display=\'none\'">' : '') + '</div>';
+  }
   function renderPlayerHost() {
     var host = $('#playerHost'); if (!host) return;
     // 电视信号源频道播放占用同一宿主，互不覆盖
@@ -1032,9 +1042,9 @@
     var p = S.player;
     if (!p) {
       if (AND_LITE && S.detail.vodId && S.detail.loading) {
-        host.innerHTML = '<div class="ph-load"><button class="ph-back" data-act="ph-back" aria-label="返回">‹</button><span class="spinner"></span><div>正在加载影片…</div></div>';
+        host.innerHTML = '<div class="ph-load' + (S.detail.cover ? ' has-cover' : '') + '">' + phBgHtml(S.detail.cover) + '<button class="ph-back" data-act="ph-back" aria-label="返回">‹</button><span class="spinner"></span><div>正在加载影片…</div></div>';
       } else if (AND_LITE && S.detail.vodId && S.detail.error) {
-        host.innerHTML = '<div class="ph-load"><button class="ph-back" data-act="ph-back" aria-label="返回">‹</button><div class="ph-err"><div class="big">⚠</div><div class="t">' + esc(S.detail.error) + '</div><div class="ps-actions"><button class="btn small primary" data-act="ph-retry">重试</button><button class="btn small" data-act="ph-back">返回</button></div></div></div>';
+        host.innerHTML = '<div class="ph-load' + (S.detail.cover ? ' has-cover' : '') + '">' + phBgHtml(S.detail.cover) + '<button class="ph-back" data-act="ph-back" aria-label="返回">‹</button><div class="ph-err"><div class="big">⚠</div><div class="t">' + esc(S.detail.error) + '</div><div class="ps-actions"><button class="btn small primary" data-act="ph-retry">重试</button><button class="btn small" data-act="ph-back">返回</button></div></div></div>';
       } else {
         host.innerHTML = '';
       }
@@ -1081,6 +1091,10 @@
   function updatePlayerStatus() {
     var p = S.player; var el = document.getElementById('playerStatus');
     if (!el || !p) return;
+    if (AND_LITE) {
+      var pp = document.getElementById('phonePlayer');
+      if (pp) pp.classList.toggle('is-loading', !!(p.status || p.error));
+    }
     if (p.error) {
       el.style.display = 'flex';
       el.innerHTML = '<div style="font-size:26px">⚠</div><div>' + esc(p.error) + '</div><div class="ps-actions"><button class="btn small" data-act="pretry">重试</button><button class="btn small" data-act="player-back">' + (AND_LITE ? '返回' : '返回详情') + '</button></div>';
@@ -1168,7 +1182,7 @@
   }
 
   // ---------- 路由与渲染 ----------
-  var APP_VERSION = '2.1.5';
+  var APP_VERSION = '2.1.6';
   try { if (window.mujianElectron && window.mujianElectron.version) APP_VERSION = window.mujianElectron.version; } catch (e) {}
   try { var _tv = /MujianTV\/([0-9.]+)/.exec(navigator.userAgent || ''); if (_tv) APP_VERSION = _tv[1]; } catch (e) {}
 
@@ -1436,7 +1450,7 @@
       case 'card': {
         // 浮层里的卡片（专题/猜你喜欢）：若在专题浮层内点击则先关专题，再打开详情
         if (S.topic) { S.topic = null; renderTopicHost(); }
-        openDetail(parseInt(id, 10) || 0); break;
+        openDetail(parseInt(id, 10) || 0, t.dataset.cov || ''); break;
       }
       case 'topic': {
         var tp = (S.topics || []).find(function (x) { return String(x.vodTopicId) === String(id); });
@@ -1480,7 +1494,7 @@
       case 'pp-fs': ppToggleFullscreen(); break;
       case 'pp-back': closePlayer(); renderDetailHost(); break;
       case 'ph-back': cancelPhonePlay(); break;
-      case 'ph-retry': if (S.detail.vodId) openPhonePlay(S.detail.vodId); break;
+      case 'ph-retry': if (S.detail.vodId) openPhonePlay(S.detail.vodId, S.detail.cover || ''); break;
       case 'pretry': if (S.player) { var pp = S.player; pp.error = null; resolveAndPlay(); } break;
       case 'retry-home': boot(); break;
       case 'retry-channel': { var mm = ensureChannel(S.selectedChannel); mm.inited = false; loadChannel(mm.cid, true); break; }
