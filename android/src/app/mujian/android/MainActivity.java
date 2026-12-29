@@ -2,13 +2,18 @@ package app.mujian.android;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.Base64;
+import android.util.Log;
 import android.view.View;
 import android.view.Window;
-import android.util.Log;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
 import android.webkit.ConsoleMessage;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -33,6 +38,7 @@ import java.nio.charset.StandardCharsets;
 public class MainActivity extends Activity {
     private static final String START_URL = "file:///android_asset/www/index.html";
     private WebView web;
+    private boolean fullscreen = false;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -85,6 +91,52 @@ public class MainActivity extends Activity {
         super.onConfigurationChanged(newConfig);
     }
 
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && fullscreen) applyFullscreen(true);
+    }
+
+    /** 横屏全屏（沉浸式隐藏状态栏 / 导航栏）开关；页面在横屏进入、回竖屏或退出播放时调用 */
+    private void applyFullscreen(boolean on) {
+        fullscreen = on;
+        Window w = getWindow();
+        // 横屏全屏时允许内容铺进刘海 / 挖孔区，避免左右留黑边
+        if (Build.VERSION.SDK_INT >= 28) {
+            WindowManager.LayoutParams lp = w.getAttributes();
+            lp.layoutInDisplayCutoutMode = on
+                    ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                    : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT;
+            w.setAttributes(lp);
+        }
+        if (Build.VERSION.SDK_INT >= 30) {
+            if (on) {
+                w.setDecorFitsSystemWindows(false);
+                WindowInsetsController c = w.getInsetsController();
+                if (c != null) {
+                    c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                    c.hide(WindowInsets.Type.systemBars());
+                }
+            } else {
+                w.setDecorFitsSystemWindows(true);
+                WindowInsetsController c = w.getInsetsController();
+                if (c != null) c.show(WindowInsets.Type.systemBars());
+            }
+        } else {
+            View decor = w.getDecorView();
+            if (on) {
+                decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                        | View.SYSTEM_UI_FLAG_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+            } else {
+                decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
+            }
+        }
+    }
+
     /** 返回键：先让页面关闭浮层/播放器，没有可关闭的再退出 */
     @Override
     public void onBackPressed() {
@@ -112,6 +164,34 @@ public class MainActivity extends Activity {
     // ---------- JS 桥 ----------
 
     public class Bridge {
+        /** 页面控制屏幕方向：landscape（横屏全屏）/ portrait（回竖屏）/ auto（跟随系统） */
+        @JavascriptInterface
+        public void setOrientation(final String mode) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if ("landscape".equals(mode)) {
+                        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+                    } else if ("portrait".equals(mode)) {
+                        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+                    } else {
+                        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+                    }
+                }
+            });
+        }
+
+        /** 页面控制沉浸式全屏（隐藏 / 恢复系统状态栏与导航栏） */
+        @JavascriptInterface
+        public void setFullscreen(final boolean on) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    applyFullscreen(on);
+                }
+            });
+        }
+
         /**
          * 由页面调用：AndroidBridge.request(id, method, url, body)
          * 每个请求独立线程执行，完成后通过 __mujianNativeResult(id, status, base64Text) 回调页面
