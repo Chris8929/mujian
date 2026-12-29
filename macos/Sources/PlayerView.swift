@@ -531,39 +531,34 @@ struct PlayerView: View {
 
     private var bottomPanel: some View {
         VStack(alignment: .leading, spacing: 10) {
+            // 线路与选集改为自动换行（选集超高后纵向滚动），窗口窄或集数多时不会被裁在右边、普通滚轮也能翻到
             if model.lines.count > 1 {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(Array(model.lines.enumerated()), id: \.offset) { i, l in
-                            Chip(text: lineTitle(l), selected: i == model.lineIndex) {
-                                model.selectLine(i)
-                            }
+                FlowLayout(spacing: 8, lineSpacing: 8) {
+                    ForEach(Array(model.lines.enumerated()), id: \.offset) { i, l in
+                        Chip(text: lineTitle(l), selected: i == model.lineIndex) {
+                            model.selectLine(i)
                         }
                     }
-                    .padding(.vertical, 1)
                 }
             }
             if model.eps.count > 1 {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(Array(model.eps.enumerated()), id: \.offset) { j, ep in
-                            Button { model.selectEp(j) } label: {
-                                Text(ep.epName?.isEmpty == false ? ep.epName! : "第\(j + 1)集")
-                                    .font(.system(size: 12.5, weight: j == model.epIndex ? .semibold : .regular))
-                                    .foregroundStyle(j == model.epIndex ? Color(hex: 0x1A1205) : Theme.textPrimary)
-                                    .lineLimit(1)
-                                    .padding(.horizontal, 12)
-                                    .frame(minWidth: 58, minHeight: 30)
-                                    .background(
-                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                            .fill(j == model.epIndex ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Theme.surface))
-                                    )
-                                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(j == model.epIndex ? Color.clear : Theme.stroke, lineWidth: 1))
-                            }
-                            .buttonStyle(.plain)
+                FlowScroll(spacing: 8, lineSpacing: 8, maxHeight: 128) {
+                    ForEach(Array(model.eps.enumerated()), id: \.offset) { j, ep in
+                        Button { model.selectEp(j) } label: {
+                            Text(ep.epName?.isEmpty == false ? ep.epName! : "第\(j + 1)集")
+                                .font(.system(size: 12.5, weight: j == model.epIndex ? .semibold : .regular))
+                                .foregroundStyle(j == model.epIndex ? Color(hex: 0x1A1205) : Theme.textPrimary)
+                                .lineLimit(1)
+                                .padding(.horizontal, 12)
+                                .frame(minWidth: 58, minHeight: 30)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .fill(j == model.epIndex ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Theme.surface))
+                                )
+                                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(j == model.epIndex ? Color.clear : Theme.stroke, lineWidth: 1))
                         }
+                        .buttonStyle(.plain)
                     }
-                    .padding(.vertical, 1)
                 }
             }
         }

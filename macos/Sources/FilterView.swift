@@ -96,7 +96,7 @@ private struct FilterBody: View {
         } else {
             LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
                 ForEach(model.items) { v in
-                    VodCard(vod: v, width: 132) { app.openDetail(v) }
+                    VodCard(vod: v, width: nil) { app.openDetail(v) }
                         .onAppear { model.loadMoreIfNeeded(current: v) }
                 }
             }

@@ -21,19 +21,18 @@ struct HomeView: View {
 
     private var topBar: some View {
         HStack(spacing: 14) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 4) {
-                    channelTab(title: "推荐", selected: app.selectedChannel == nil) {
-                        app.selectedChannel = nil
-                    }
-                    ForEach(app.channels) { ch in
-                        channelTab(title: ch.channelName, selected: app.selectedChannel == ch.channelId) {
-                            app.selectedChannel = ch.channelId
-                        }
+            FlowLayout(spacing: 4, lineSpacing: 2) {
+                channelTab(title: "推荐", selected: app.selectedChannel == nil) {
+                    app.selectedChannel = nil
+                }
+                ForEach(app.channels) { ch in
+                    channelTab(title: ch.channelName, selected: app.selectedChannel == ch.channelId) {
+                        app.selectedChannel = ch.channelId
                     }
                 }
-                .padding(.horizontal, 2)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 2)
             HomeSearchBox(model: app.searchModel)
         }
         .padding(.horizontal, 24)
@@ -101,21 +100,21 @@ private struct HomeSearchBox: View {
 struct RecommendationView: View {
     @EnvironmentObject var app: AppState
 
+    /// 自适应列数：窗口变窄自动减列、换行，所有卡片都能纵向滚到，不会像横向条那样被右边裁掉
+    private let columns = [GridItem(.adaptive(minimum: 132, maximum: 170), spacing: 16, alignment: .top)]
+
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 24) {
                 if !app.hotVods.isEmpty {
                     VStack(alignment: .leading, spacing: 12) {
                         SectionHeader(title: "热门推荐", subtitle: "全站正在热播")
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(alignment: .top, spacing: 14) {
-                                ForEach(app.hotVods) { v in
-                                    VodCard(vod: v, width: 140) { app.openDetail(v) }
-                                }
+                        LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
+                            ForEach(app.hotVods) { v in
+                                VodCard(vod: v, width: nil) { app.openDetail(v) }
                             }
-                            .padding(.vertical, 6)
-                            .padding(.horizontal, 2)
                         }
+                        .padding(.top, 2)
                     }
                 }
                 ForEach(app.topics) { topic in
@@ -123,15 +122,12 @@ struct RecommendationView: View {
                         SectionHeader(title: topic.topicName, subtitle: topic.intro, actionTitle: "更多") {
                             app.topicSheet = topic
                         }
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(alignment: .top, spacing: 14) {
-                                ForEach(Array((topic.vodList ?? []).prefix(12))) { v in
-                                    VodCard(vod: v, width: 132) { app.openDetail(v) }
-                                }
+                        LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
+                            ForEach(Array((topic.vodList ?? []).prefix(12))) { v in
+                                VodCard(vod: v, width: nil) { app.openDetail(v) }
                             }
-                            .padding(.vertical, 6)
-                            .padding(.horizontal, 2)
                         }
+                        .padding(.top, 2)
                     }
                 }
                 if app.hotVods.isEmpty && app.topics.isEmpty {
@@ -170,16 +166,13 @@ struct ChannelView: View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 14) {
                 if !model.childs.isEmpty {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            Chip(text: "全部", selected: model.selectedChild == nil) { model.selectChild(nil) }
-                            ForEach(model.childs) { c in
-                                Chip(text: c.channelName, selected: model.selectedChild == c.channelId) {
-                                    model.selectChild(c.channelId)
-                                }
+                    FlowLayout(spacing: 8, lineSpacing: 8) {
+                        Chip(text: "全部", selected: model.selectedChild == nil) { model.selectChild(nil) }
+                        ForEach(model.childs) { c in
+                            Chip(text: c.channelName, selected: model.selectedChild == c.channelId) {
+                                model.selectChild(c.channelId)
                             }
                         }
-                        .padding(.vertical, 2)
                     }
                 }
                 HStack(spacing: 8) {
@@ -210,7 +203,7 @@ struct ChannelView: View {
         } else {
             LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
                 ForEach(model.items) { v in
-                    VodCard(vod: v, width: 132) { app.openDetail(v) }
+                    VodCard(vod: v, width: nil) { app.openDetail(v) }
                         .onAppear { model.loadMoreIfNeeded(current: v) }
                 }
             }
@@ -282,7 +275,7 @@ struct TopicSheetView: View {
                 ScrollView(showsIndicators: false) {
                     LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
                         ForEach(topic.vodList ?? []) { v in
-                            VodCard(vod: v, width: 138) {
+                            VodCard(vod: v, width: nil) {
                                 app.topicSheet = nil
                                 app.openDetail(v)
                             }

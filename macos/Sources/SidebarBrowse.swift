@@ -150,22 +150,22 @@ struct BrowseSidebarView: View {
         if !search.keyword.isEmpty {
             searchContent
         } else {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    sideChip("推荐", selected: channelId == nil) {
-                        channelId = nil
+            // 侧栏只有 372pt 宽：分类标签自动换行，避免右侧标签被裁掉又无法横向滚动
+            FlowLayout(spacing: 6, lineSpacing: 6) {
+                sideChip("推荐", selected: channelId == nil) {
+                    channelId = nil
+                    search.clear()
+                }
+                ForEach(app.channels) { ch in
+                    sideChip(ch.channelName, selected: channelId == ch.channelId) {
+                        channelId = ch.channelId
                         search.clear()
                     }
-                    ForEach(app.channels) { ch in
-                        sideChip(ch.channelName, selected: channelId == ch.channelId) {
-                            channelId = ch.channelId
-                            search.clear()
-                        }
-                    }
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 9)
             }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
+            .frame(maxWidth: .infinity, alignment: .leading)
             Rectangle().fill(Theme.stroke).frame(height: 1)
             if let cid = channelId {
                 SidebarChannelGrid(model: app.channelModel(for: cid))
@@ -221,7 +221,7 @@ struct BrowseSidebarView: View {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 98, maximum: 122), spacing: 12, alignment: .top)],
                               alignment: .leading, spacing: 16) {
                         ForEach(app.hotVods) { v in
-                            VodCard(vod: v, width: 104, showMeta: false) { selected = v }
+                            VodCard(vod: v, width: nil, showMeta: false) { selected = v }
                         }
                     }
                 }
@@ -267,7 +267,7 @@ struct BrowseSidebarView: View {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 98, maximum: 122), spacing: 12, alignment: .top)],
                               alignment: .leading, spacing: 16) {
                         ForEach(search.results) { v in
-                            VodCard(vod: v, width: 104, showMeta: false) { selected = v }
+                            VodCard(vod: v, width: nil, showMeta: false) { selected = v }
                         }
                     }
                     if search.hasNext {
@@ -316,13 +316,11 @@ struct SidebarChannelGrid: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 10) {
                     if !model.childs.isEmpty {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 6) {
-                                miniChip("全部", selected: model.selectedChild == nil) { model.selectChild(nil) }
-                                ForEach(model.childs) { c in
-                                    miniChip(c.channelName, selected: model.selectedChild == c.channelId) {
-                                        model.selectChild(c.channelId)
-                                    }
+                        FlowLayout(spacing: 6, lineSpacing: 6) {
+                            miniChip("全部", selected: model.selectedChild == nil) { model.selectChild(nil) }
+                            ForEach(model.childs) { c in
+                                miniChip(c.channelName, selected: model.selectedChild == c.channelId) {
+                                    model.selectChild(c.channelId)
                                 }
                             }
                         }
@@ -381,7 +379,7 @@ struct SidebarChannelGrid: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 98, maximum: 122), spacing: 12, alignment: .top)],
                       alignment: .leading, spacing: 16) {
                 ForEach(model.items) { v in
-                    VodCard(vod: v, width: 104, showMeta: false) { selected = v }
+                    VodCard(vod: v, width: nil, showMeta: false) { selected = v }
                         .onAppear { model.loadMoreIfNeeded(current: v) }
                 }
             }

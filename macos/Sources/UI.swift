@@ -286,12 +286,46 @@ struct FlowLayout: Layout {
     }
 }
 
+// MARK: - 自动换行的条件条（超过最大高度后纵向滚动，不依赖横向滚轮）
+
+private struct FlowHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+/// 流式换行的标签/选集条：宽度不够时自动折行；超过 maxHeight 后改为纵向滚动（普通鼠标滚轮即可）
+struct FlowScroll<Content: View>: View {
+    var spacing: CGFloat = 8
+    var lineSpacing: CGFloat = 8
+    var maxHeight: CGFloat = 132
+    @ViewBuilder var content: () -> Content
+    @State private var contentHeight: CGFloat = 0
+
+    var body: some View {
+        let overflow = contentHeight > maxHeight + 0.5
+        ScrollView(.vertical, showsIndicators: overflow) {
+            FlowLayout(spacing: spacing, lineSpacing: lineSpacing) { content() }
+                .background(
+                    GeometryReader { g in
+                        Color.clear.preference(key: FlowHeightKey.self, value: g.size.height)
+                    }
+                )
+                .padding(.trailing, overflow ? 6 : 0)
+        }
+        .frame(height: min(max(contentHeight, 1), maxHeight))
+        .onPreferenceChange(FlowHeightKey.self) { h in
+            if abs(h - contentHeight) > 0.5 { contentHeight = h }
+        }
+    }
+}
+
 // MARK: - 海报卡片
 
-/// 竖版影片卡片（网格/横向列表通用）
+/// 竖版影片卡片（网格通用）
 struct VodCard: View {
     let vod: Vod
-    var width: CGFloat = 138
+    /// nil = 跟随网格列宽自适应；给定值 = 固定宽度
+    var width: CGFloat? = 138
     var showMeta: Bool = true
     var onTap: () -> Void
     @State private var hovering = false
@@ -301,7 +335,6 @@ struct VodCard: View {
             VStack(alignment: .leading, spacing: 7) {
                 ZStack(alignment: .topLeading) {
                     PosterImage(url: vod.coverURL)
-                        .frame(width: width)
                     HStack(alignment: .top) {
                         if let corner = vod.cornerLabel, !corner.isEmpty {
                             Text(corner)
@@ -333,15 +366,16 @@ struct VodCard: View {
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(hovering ? Theme.accent : Theme.textPrimary)
                     .lineLimit(1)
-                    .frame(width: width, alignment: .leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 if showMeta, !vod.metaLine.isEmpty {
                     Text(vod.metaLine)
                         .font(.system(size: 11))
                         .foregroundStyle(Theme.textTertiary)
                         .lineLimit(1)
-                        .frame(width: width, alignment: .leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
+            .frame(width: width, alignment: .leading)
         }
         .buttonStyle(.plain)
         .scaleEffect(hovering ? 1.035 : 1)

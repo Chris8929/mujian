@@ -39,7 +39,7 @@ struct MineView: View {
                     } else {
                         LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
                             ForEach(list) { v in
-                                VodCard(vod: v, width: 132) { app.openDetail(v) }
+                                VodCard(vod: v, width: nil) { app.openDetail(v) }
                                     .contextMenu {
                                         if tab == 0 {
                                             Button("移出观看历史") { removeHistory(v) }
@@ -100,8 +100,8 @@ struct MineView: View {
 }
 
 enum AppInfo {
-    static let version: String = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.6.0"
-    static let build: String = (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "6"
+    static let version: String = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.6.1"
+    static let build: String = (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "7"
 
     /// 发行变体：mini = 幕间（小窗版），sidebar = 幕间·侧栏版（播放/找片左右分栏）
     enum Variant: String { case mini, sidebar }

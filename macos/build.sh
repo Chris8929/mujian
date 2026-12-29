@@ -3,13 +3,13 @@
 # 用法：cd macos && ./build.sh
 # 说明：源码不含 appKey；构建时从 ../.secrets/appkey.txt（或环境变量 MUJIAN_APPKEY）读取并注入产物 Info.plist
 # 同一套源码编译一次，组装两个同号变体：
-#   幕间.app / 幕间-2.6.0-macOS-arm64.zip              （小窗版：播放时缩成小窗边播边逛）
-#   幕间·侧栏版.app / 幕间-侧栏版-2.6.0-macOS-arm64.zip （侧栏版：左侧播放 + 右侧「边看边找」，同屏常驻）
+#   幕间.app / 幕间-2.6.1-macOS-arm64.zip              （小窗版：播放时缩成小窗边播边逛）
+#   幕间·侧栏版.app / 幕间-侧栏版-2.6.1-macOS-arm64.zip （侧栏版：左侧播放 + 右侧「边看边找」，同屏常驻）
 set -euo pipefail
 ROOT="${0:A:h}"
 DIST="$ROOT/../dist"
-VERSION="2.6.0"
-BUILD_NUM="6"
+VERSION="2.6.1"
+BUILD_NUM="7"
 
 KEY="${MUJIAN_APPKEY:-}"
 if [ -z "$KEY" ] && [ -f "$ROOT/../.secrets/appkey.txt" ]; then KEY="$(tr -d '[:space:]' < "$ROOT/../.secrets/appkey.txt")"; fi

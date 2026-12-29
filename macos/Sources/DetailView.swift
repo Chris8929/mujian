@@ -315,7 +315,7 @@ private struct DetailPanel: View {
             }
             LazyVGrid(columns: guessColumns, alignment: .leading, spacing: 20) {
                 ForEach(guess) { g in
-                    VodCard(vod: g, width: 124) { app.openDetail(g) }
+                    VodCard(vod: g, width: nil) { app.openDetail(g) }
                 }
             }
         }
