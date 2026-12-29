@@ -17,8 +17,12 @@ final class PlayerModel: ObservableObject {
     @Published var error: String?
     @Published var playing = false
     @Published var waiting = false
+    /// 播放进度（秒）与总时长（秒），小窗自制进度条用
+    @Published var currentTime: Double = 0
+    @Published var duration: Double = 0
 
     private var statusObs: AnyCancellable?
+    private var timeObs: Any?
     private var task: Task<Void, Never>?
 
     init(session: PlaySession) {
@@ -45,6 +49,16 @@ final class PlayerModel: ObservableObject {
                 self?.playing = (st == .playing)
                 self?.waiting = (st == .waitingToPlayAtSpecifiedRate)
             }
+        timeObs = player.addPeriodicTimeObserver(
+            forInterval: CMTime(seconds: 0.25, preferredTimescale: 600), queue: .main
+        ) { [weak self] t in
+            guard let self else { return }
+            let ct = t.seconds
+            if ct.isFinite { self.currentTime = max(0, ct) }
+            if let d = self.player.currentItem?.duration.seconds, d.isFinite, d > 0 {
+                self.duration = d
+            }
+        }
         resolveAndPlay()
     }
 
@@ -52,8 +66,22 @@ final class PlayerModel: ObservableObject {
         task?.cancel()
         statusObs?.cancel()
         statusObs = nil
+        if let o = timeObs { player.removeTimeObserver(o) }
+        timeObs = nil
         player.pause()
         player.replaceCurrentItem(with: nil)
+        currentTime = 0
+        duration = 0
+    }
+
+    /// 按比例跳转（0…1），小窗进度条点击 / 拖动时调用
+    func seek(toFraction f: Double) {
+        guard duration > 0, duration.isFinite else { return }
+        let clamped = min(max(f, 0), 1)
+        let target = clamped * duration
+        currentTime = target
+        player.seek(to: CMTime(seconds: target, preferredTimescale: 600),
+                    toleranceBefore: .zero, toleranceAfter: .zero)
     }
 
     func selectLine(_ i: Int) {
@@ -129,6 +157,8 @@ final class PlayerModel: ObservableObject {
             "AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": "Dart/3.1 (dart:io)"]
         ])
         let item = AVPlayerItem(asset: asset)
+        currentTime = 0
+        duration = 0
         player.replaceCurrentItem(with: item)
         player.play()
     }
@@ -244,6 +274,8 @@ struct PlayerView: View {
     @StateObject private var model: PlayerModel
     @State private var showPanel = true
     @State private var dragBase: CGPoint? = nil
+    /// 小窗进度条拖动中的临时比例（nil = 跟随实际播放进度）
+    @State private var seekDrag: Double? = nil
 
     init(session: PlaySession) {
         self.session = session
@@ -341,11 +373,8 @@ struct PlayerView: View {
             let size = miniSize(in: geo.size)
             let origin = clampedMiniOrigin(app.miniOrigin ?? defaultMiniOrigin(in: geo.size, size: size),
                                            in: geo.size, size: size)
-            miniCard(width: size.width)
-                .frame(width: size.width, height: size.height)
-                .offset(x: origin.x, y: origin.y)
-                .simultaneousGesture(
-                    DragGesture(minimumDistance: 5)
+            miniCard(width: size.width,
+                     windowDrag: DragGesture(minimumDistance: 5)
                         .onChanged { value in
                             let base = dragBase ?? origin
                             if dragBase == nil { dragBase = origin }
@@ -353,13 +382,14 @@ struct PlayerView: View {
                                 CGPoint(x: base.x + value.translation.width, y: base.y + value.translation.height),
                                 in: geo.size, size: size)
                         }
-                        .onEnded { _ in dragBase = nil }
-                )
+                        .onEnded { _ in dragBase = nil })
+                .frame(width: size.width, height: size.height)
+                .offset(x: origin.x, y: origin.y)
                 .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
         }
     }
 
-    private func miniCard(width: CGFloat) -> some View {
+    private func miniCard<G: Gesture>(width: CGFloat, windowDrag: G) -> some View {
         VStack(spacing: 0) {
             ZStack {
                 // 小窗不用 AVPlayerView 原生悬浮控制条（在小尺寸下会占掉近半画面），改用下方紧凑控制条
@@ -392,14 +422,77 @@ struct PlayerView: View {
                 }
             }
             .frame(width: width, height: width * 9.0 / 16.0)
+            .contentShape(Rectangle())
+            .simultaneousGesture(windowDrag)
+            .overlay(alignment: .bottom) {
+                if !model.resolving && model.error == nil && model.duration > 0 {
+                    miniSeekBar(width: width)
+                }
+            }
             .clipped()
             miniControlBar
+                .simultaneousGesture(windowDrag)
         }
         .frame(width: width)
         .background(Theme.bgSoft)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Theme.strokeHi, lineWidth: 1))
         .shadow(color: .black.opacity(0.55), radius: 22, y: 10)
+    }
+
+    /// 小窗底部细进度条：高 3pt 视觉，命中区 18pt；可点击跳转、可按住拖动，拖动时上方显示时间气泡
+    private func miniSeekBar(width: CGFloat) -> some View {
+        let dur = model.duration
+        let frac: Double = seekDrag ?? (dur > 0 ? min(max(model.currentTime / dur, 0), 1) : 0)
+        return ZStack(alignment: .bottomLeading) {
+            LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom)
+                .frame(width: width, height: 22)
+                .allowsHitTesting(false)
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.white.opacity(0.32)).frame(width: width, height: 3)
+                Capsule().fill(Theme.accent).frame(width: max(0, width * CGFloat(frac)), height: 3)
+                if seekDrag != nil {
+                    Circle().fill(Theme.accent)
+                        .frame(width: 9, height: 9)
+                        .shadow(color: .black.opacity(0.5), radius: 2, y: 1)
+                        .offset(x: max(0, min(width - 9, width * CGFloat(frac) - 4.5)))
+                }
+            }
+            .frame(width: width, height: 3, alignment: .leading)
+            .padding(.bottom, 1)
+            if let d = seekDrag, dur > 0 {
+                Text("\(fmtTime(d * dur)) / \(fmtTime(dur))")
+                    .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 7).padding(.vertical, 3)
+                    .background(Capsule().fill(Color.black.opacity(0.76)))
+                    .frame(width: width, alignment: .center)
+                    .padding(.bottom, 12)
+                    .allowsHitTesting(false)
+            }
+        }
+        .frame(width: width, height: 22)
+        .contentShape(Rectangle())
+        .gesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { v in
+                    let f = min(max(Double(v.location.x / width), 0), 1)
+                    seekDrag = f
+                    model.seek(toFraction: f)
+                }
+                .onEnded { v in
+                    let f = min(max(Double(v.location.x / width), 0), 1)
+                    model.seek(toFraction: f)
+                    seekDrag = nil
+                }
+        )
+        .help("点击或拖动跳转进度")
+    }
+
+    private func fmtTime(_ sec: Double) -> String {
+        let t = max(0, Int(sec))
+        if t >= 3600 { return String(format: "%d:%02d:%02d", t / 3600, (t % 3600) / 60, t % 60) }
+        return String(format: "%02d:%02d", t / 60, t % 60)
     }
 
     private func togglePlayPause() {

@@ -100,8 +100,8 @@ struct MineView: View {
 }
 
 enum AppInfo {
-    static let version: String = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.6.1"
-    static let build: String = (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "7"
+    static let version: String = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.6.2"
+    static let build: String = (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "8"
 
     /// 发行变体：mini = 幕间（小窗版），sidebar = 幕间·侧栏版（播放/找片左右分栏）
     enum Variant: String { case mini, sidebar }
