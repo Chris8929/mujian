@@ -7,6 +7,19 @@
   var $ = function (s) { return document.querySelector(s); };
   var view = $('#view'), overlay = $('#overlay'), splash = $('#splash'), topbar = $('#topbar'), tabbar = $('#tabbar');
 
+  var UA = navigator.userAgent || '';
+  var IS_TV = /MujianTV/.test(UA);
+  // 安卓手机版精简：只留「首页 / 我的」，去掉筛选页、搜索页及入口（TV 版与桌面端不受影响）
+  var AND_LITE = !!(window.Api && Api.platform === 'android') && !IS_TV;
+  (function applyAndroidLite() {
+    if (!AND_LITE) return;
+    document.documentElement.classList.add('and-lite');
+    var sb = document.querySelector('.searchbox');
+    if (sb && sb.parentNode) sb.parentNode.removeChild(sb);
+    var rm = document.querySelectorAll('#nav [data-s="filter"], #nav [data-s="search"], #tabbar [data-s="filter"], #tabbar [data-s="search"]');
+    for (var i = 0; i < rm.length; i++) if (rm[i].parentNode) rm[i].parentNode.removeChild(rm[i]);
+  })();
+
   function esc(s) {
     return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -110,7 +123,7 @@
     if (S.homeError && !S.hot) return errorHtml(S.homeError, 'retry-home');
     var isTv = document.documentElement.classList.contains('tv');
     // 电视版首页去掉「推荐 / 短剧 / …」整排频道标签，直接进入热门推荐与专题
-    var h = isTv ? '' : '<div class="chips scroll home-chips">' +
+    var h = isTv ? '' : '<div class="chips scroll home-chips" data-sk="home-chips">' +
       '<button class="chip' + (S.selectedChannel === 0 ? ' on' : '') + '" data-act="channel" data-id="0">推荐</button>' +
       S.channels.map(function (c) {
         return '<button class="chip' + (S.selectedChannel === c.channelId ? ' on' : '') + '" data-act="channel" data-id="' + attr(c.channelId) + '">' + esc(c.channelName) + '</button>';
@@ -135,17 +148,19 @@
     var cid = S.selectedChannel;
     var m = S.channel[cid];
     if (!m || (!m.inited && !m.loading)) { loadChannel(cid, true); }
-    if (!m || (m.loading && !m.items.length)) return h + loadingHtml('正在加载频道…');
-    if (m.error && !m.items.length) return h + errorHtml(m.error, 'retry-channel');
-    h += '<div class="chips scroll" id="childChips" style="margin-bottom:6px">' +
+    if (!m) return h + loadingHtml('正在加载频道…');
+    // 子分类 / 排序标签条始终先输出：切排序或子分类时只换下方影片，标签条不消失、位置不乱跳
+    h += '<div class="chips scroll" id="childChips" data-sk="child-chips-' + attr(cid) + '" style="margin-bottom:6px">' +
       '<button class="chip' + (!m.childId ? ' on' : '') + '" data-act="child" data-id="0">全部</button>' +
       (m.children || []).map(function (c) {
         return '<button class="chip' + (m.childId === c.channelId ? ' on' : '') + '" data-act="child" data-id="' + attr(c.channelId) + '">' + esc(c.channelName) + '</button>';
       }).join('') + '</div>';
-    h += '<div class="chips scroll" style="margin-bottom:16px">' +
+    h += '<div class="chips scroll" data-sk="sort-chips" style="margin-bottom:16px">' +
       [[1, '最新'], [2, '人气'], [3, '评分'], [4, '热搜']].map(function (x) {
         return '<button class="chip' + (m.sort === x[0] ? ' on' : '') + '" data-act="csort" data-id="' + x[0] + '">' + x[1] + '</button>';
       }).join('') + '</div>';
+    if (m.loading && !m.items.length) return h + loadingHtml('正在加载频道…');
+    if (m.error && !m.items.length) return h + errorHtml(m.error, 'retry-channel');
     h += gridHtml(m.items);
     if (m.loadingMore) h += loadingHtml('加载更多…');
     else if (m.hasNext) h += '<div style="text-align:center;margin-top:18px"><button class="btn" data-act="cmore">加载更多</button></div>';
@@ -863,13 +878,34 @@
   }
 
   // ---------- 路由与渲染 ----------
-  var APP_VERSION = '2.1.1';
+  var APP_VERSION = '2.1.2';
   try { if (window.mujianElectron && window.mujianElectron.version) APP_VERSION = window.mujianElectron.version; } catch (e) {}
   try { var _tv = /MujianTV\/([0-9.]+)/.exec(navigator.userAgent || ''); if (_tv) APP_VERSION = _tv[1]; } catch (e) {}
 
-  var SEC_ORDER = ['home', 'filter', 'search', 'mine'];
-  if (/MujianTV/.test(navigator.userAgent || '')) SEC_ORDER.push('tv');
+  var SEC_ORDER = AND_LITE ? ['home', 'mine'] : ['home', 'filter', 'search', 'mine'];
+  if (IS_TV) SEC_ORDER.push('tv');
   var secPanes = {};
+
+  // 横向滚动标签条位置保持：重绘前记住各条 .chips.scroll 的 scrollLeft，重绘后还原，
+  // 避免选中频道/子分类后整块刷新把标签条弹回最左端（TV 版焦点导航自带滚动控制，不动）
+  function chipSk(el, i) { return el.getAttribute('data-sk') || el.id || ('#' + i); }
+  function captureChipsScroll(pane) {
+    var map = {};
+    if (IS_TV) return map;
+    var list = pane.querySelectorAll('.chips.scroll');
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].scrollLeft) map[chipSk(list[i], i)] = list[i].scrollLeft;
+    }
+    return map;
+  }
+  function restoreChipsScroll(pane, map) {
+    var list = pane.querySelectorAll('.chips.scroll');
+    for (var i = 0; i < list.length; i++) {
+      var v = map[chipSk(list[i], i)];
+      if (v) list[i].scrollLeft = v;
+    }
+  }
+
   function render() {
     setNav();
     var html = '';
@@ -891,7 +927,11 @@
         secPanes[sec] = pane;
       }
       if (sec === S.section) {
-        if (pane.__html !== html) { pane.innerHTML = html; pane.__html = html; }
+        if (pane.__html !== html) {
+          var keepScroll = captureChipsScroll(pane);
+          pane.innerHTML = html; pane.__html = html;
+          restoreChipsScroll(pane, keepScroll);
+        }
         pane.style.display = '';
       } else {
         pane.style.display = 'none';
@@ -978,6 +1018,7 @@
   }
 
   function go(section) {
+    if (AND_LITE && (section === 'filter' || section === 'search')) section = 'home';
     if (S.section === 'home' && section === 'home') { render(); return; }
     // 离开 TV 栏目：收掉观看态播放器 / 频道菜单 / 确认弹窗，恢复顶栏与页面
     if (section !== 'tv' && window.TvSource && window.TvSource.leave) window.TvSource.leave();

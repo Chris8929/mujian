@@ -287,3 +287,7 @@ a { color: var(--accent); text-decoration: none; }
   animation: fade .18s ease-out;
 }
 @media (min-width: 900px) { .toast { bottom: 32px; } }
+
+/* ---------- Android 手机版精简（app.js 检测到 Android WebView 桥后给 html 加 and-lite） ---------- */
+html.and-lite .searchbox { display: none; }
+html.and-lite .tabbar { grid-template-columns: repeat(2, 1fr); }
