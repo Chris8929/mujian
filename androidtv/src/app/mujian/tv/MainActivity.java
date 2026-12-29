@@ -43,7 +43,7 @@ import java.nio.charset.StandardCharsets;
  */
 public class MainActivity extends Activity {
     private static final String START_URL = "file:///android_asset/www/index.html";
-    private static final String TV_VERSION = "2.4.0";
+    private static final String TV_VERSION = "2.4.1";
     private WebView web;
     private volatile boolean keyPassthrough = false; // true = 输入中，方向键交还 WebView / 输入法
     private final Handler imeHandler = new Handler(Looper.getMainLooper());

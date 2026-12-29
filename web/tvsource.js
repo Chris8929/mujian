@@ -24,11 +24,13 @@
     priority: 'mujian.tv.priority',   // 'media' 影视优先 | 'tv' TV优先
     legacyResume: 'mujian.tv.resume', // 旧版开关，仅用于迁移
     last: 'mujian.tv.lastChannel',
+    good: 'mujian.tv.good',      // 曾经播成功过的频道（组名+频道名），重启兜底时优先挑最近的
     cache: 'mujian.tv.cache'
   };
   // 透明占位图：Android WebView 的 <video> 在出第一帧前会画一张巨大的默认播放图标，用透明 poster 顶掉
   var BLANK_POSTER = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
   var LINE_TIMEOUT = 25000;      // 主播放单路看门狗
+  var MAX_AUTO_HOPS = 30;        // 启动兜底：自动换好频道最多尝试几个
   var PREVIEW_DEBOUNCE = 800;    // 焦点停留多久后开始静音预览
   var PREVIEW_TIMEOUT = 9000;    // 预览单路看门狗
 
@@ -73,6 +75,7 @@
     source: lsGet(K.source, DEF_SOURCE) || DEF_SOURCE,
     priority: savedPriority,
     last: lsGet(K.last, null),
+    good: (function () { var g = lsGet(K.good, []); return Object.prototype.toString.call(g) === '[object Array]' ? g : []; })(),
     channels: [],
     groups: [],
     group: '',
@@ -221,7 +224,7 @@
         if (!S.menuOpen) openMenu();
       } else {
         var st = pickStartChannel();
-        if (st) playChannelObj(st.ch, st.url);
+        if (st) playChannelObj(st.ch, st.url, { autoFallback: true });
       }
     }
   }
@@ -304,6 +307,7 @@
   }
   function openMenu() {
     if (!S.inTv || S.menuOpen) return;
+    if (S.player) S.player.autoFallback = false;   // 用户接手（菜单/重试等）后不再自动兜底
     closeDialog();
     S.menuOpen = true;
     suspendMain();
@@ -385,6 +389,7 @@
       if (S.preview !== pv || pv.token !== token) return;
       if (pv.wd) { clearTimeout(pv.wd); pv.wd = 0; }
       prevStatus('', false);
+      markGood(pv.ch);
     };
     v.onwaiting = function () {
       if (S.preview === pv && pv.token === token && v.readyState < 2) prevStatus('缓冲中…', true);
@@ -620,6 +625,46 @@
     var host = document.getElementById('playerHost');
     if (host) host.innerHTML = '';
   }
+  function chKey(ch) { return ((ch && ch.group) || '') + '\u0001' + ((ch && ch.name) || ''); }
+  function markGood(ch) {
+    if (!ch) return;
+    var k = chKey(ch), list = S.good || (S.good = []);
+    var at = list.indexOf(k);
+    if (at >= 0) list.splice(at, 1);
+    list.push(k);
+    if (list.length > 80) list.splice(0, list.length - 80);
+    lsSet(K.good, list);
+  }
+  // 启动时进的频道是坏频道：按环形距离由近到远找「最近的好频道」——
+  // 先挑曾经播成功过且最近的；没有记录（或都试过）再按距离逐个试未试过的频道
+  function autoFallbackNext(p) {
+    if (!p || !p.autoFallback) return null;
+    if ((p.hops || 0) >= MAX_AUTO_HOPS) return null;
+    var curKey = chKey(p.ch);
+    var tried = p.autoTried || (p.autoTried = []);
+    if (tried.indexOf(curKey) < 0) tried.push(curKey);
+    var list = S.channels || [], n = list.length, i;
+    if (n < 2) return null;
+    var ci = -1;
+    for (i = 0; i < n; i++) { if (list[i] === p.ch || chKey(list[i]) === curKey) { ci = i; break; } }
+    if (ci < 0) return null;
+    var order = [], seen = {};
+    seen[curKey] = 1;
+    for (var d = 1; d < n && order.length < n - 1; d++) {
+      var f = list[(ci + d) % n], b = list[(ci - d + n) % n];
+      if (f && !seen[chKey(f)]) { seen[chKey(f)] = 1; order.push(f); }
+      if (b && !seen[chKey(b)]) { seen[chKey(b)] = 1; order.push(b); }
+    }
+    var good = S.good || [];
+    for (i = 0; i < order.length; i++) {
+      var gk = chKey(order[i]);
+      if (good.indexOf(gk) >= 0 && tried.indexOf(gk) < 0) return order[i];
+    }
+    for (i = 0; i < order.length; i++) {
+      if (tried.indexOf(chKey(order[i])) < 0) return order[i];
+    }
+    return null;
+  }
   function nextLine(p, token) {
     if (S.player !== p || p.token !== token) return;
     clearWd(p);
@@ -627,6 +672,16 @@
       p.urlIdx++;
       startUrl(p.ch.urls[p.urlIdx]);
     } else {
+      if (p.autoFallback) {
+        var alt = autoFallbackNext(p);
+        if (alt) {
+          var triedKeys = p.autoTried || (p.autoTried = []);
+          if (triedKeys.indexOf(chKey(p.ch)) < 0) triedKeys.push(chKey(p.ch));
+          playChannelObj(alt, null, { autoFallback: true, autoTried: triedKeys, hops: (p.hops || 0) + 1 });
+          showOsd(alt.name, '原频道无信号 · 已自动切到最近的好频道');
+          return;
+        }
+      }
       p.status = '';
       p.error = '该频道所有备线均无法连接，可按菜单键换个频道或修改信号源';
       p.errFocused = false;
@@ -650,7 +705,8 @@
     }, LINE_TIMEOUT);
     v.onplaying = function () {
       if (S.player !== p || p.token !== token) return;
-      clearWd(p); p.status = ''; p.error = ''; updateStatus();
+      clearWd(p); p.status = ''; p.error = ''; p.autoFallback = false; updateStatus();
+      markGood(p.ch);
     };
     v.onwaiting = function () { if (S.player === p && p.token === token && !p.status && !p.error) { p.status = '缓冲中…'; updateStatus(); } };
     v.onerror = function () { nextLine(p, token); };
@@ -688,7 +744,7 @@
       catch (e) { nextLine(p, token); }
     }
   }
-  function playChannelObj(ch, preferUrl) {
+  function playChannelObj(ch, preferUrl, opts) {
     if (!ch || !ch.urls || !ch.urls.length) { toast('该频道暂无可用地址'); return; }
     if (S.menuOpen) closeMenu(false);
     closeDialog();
@@ -700,7 +756,8 @@
     saveLast(ch, url);
     destroyHls();
     hideOsd();
-    S.player = { ch: ch, urlIdx: urlIdx, status: '', error: '', hls: null, token: 0, wd: 0, mediaRecover: 0, errFocused: false };
+    S.player = { ch: ch, urlIdx: urlIdx, status: '', error: '', hls: null, token: 0, wd: 0, mediaRecover: 0, errFocused: false,
+      autoFallback: !!(opts && opts.autoFallback), autoTried: (opts && opts.autoTried) ? opts.autoTried.slice() : [], hops: (opts && opts.hops) || 0 };
     renderPlayer();
     startUrl(url);
   }
@@ -731,6 +788,7 @@
   }
   function switchLine(dir) {
     var p = S.player; if (!p) return;
+    p.autoFallback = false;
     var n = p.ch.urls.length;
     if (n <= 1) { showOsd(p.ch.name, '该频道只有一路信号'); return; }
     p.urlIdx = (p.urlIdx + dir + n) % n;
@@ -767,7 +825,7 @@
     ensure();
     if (S.loaded && S.channels.length && !S.error) {
       var st = pickStartChannel();
-      if (st) { playChannelObj(st.ch, st.url); return; }
+      if (st) { playChannelObj(st.ch, st.url, { autoFallback: true }); return; }
     }
     openMenu();
   }
