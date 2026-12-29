@@ -18,21 +18,48 @@
     return;
   }
 
-  var DEF_SOURCE = 'https://cdn.jsdelivr.net/gh/mzky/checklist@master/itvlist.m3u';
   var K = {
     source: 'mujian.tv.source',
     priority: 'mujian.tv.priority',   // 'media' 影视优先 | 'tv' TV优先
     legacyResume: 'mujian.tv.resume', // 旧版开关，仅用于迁移
     last: 'mujian.tv.lastChannel',
     good: 'mujian.tv.good',      // 曾经播成功过的频道（组名+频道名），重启兜底时优先挑最近的
-    cache: 'mujian.tv.cache'
+    cache: 'mujian.tv.cache',
+    fav: 'mujian.tv.fav',        // 收藏频道 key 列表
+    recent: 'mujian.tv.recent',  // 最近观看频道 key 列表
+    sources: 'mujian.tv.sources',// 多信号源列表 [{url,name}]
+    epg: 'mujian.tv.epg',        // 可选 XMLTV EPG 地址
+    localcache: 'mujian.tv.localcache' // 上次导入的本地 M3U 文本
   };
-  // 透明占位图：Android WebView 的 <video> 在出第一帧前会画一张巨大的默认播放图标，用透明 poster 顶掉
+  var GROUP_FAV = '__fav__', GROUP_RECENT = '__recent__';
+  var DEF_SOURCE = 'https://cdn.jsdelivr.net/gh/mzky/checklist@master/itvlist.m3u';
   var BLANK_POSTER = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
   var LINE_TIMEOUT = 25000;      // 主播放单路看门狗
+  var STALL_MS = 15000;          // 起播后持续假活卡顿的二次看门狗阈值
   var MAX_AUTO_HOPS = 30;        // 启动兜底：自动换好频道最多尝试几个
   var PREVIEW_DEBOUNCE = 800;    // 焦点停留多久后开始静音预览
   var PREVIEW_TIMEOUT = 9000;    // 预览单路看门狗
+  var DIGIT_TIMEOUT = 1500;      // 数字键选台输入间隔
+
+  function arr(v) { return Object.prototype.toString.call(v) === '[object Array]' ? v : []; }
+  function b64ToUtf8(b64) {
+    try {
+      var raw = atob(b64 || ''), out = '', i;
+      for (i = 0; i < raw.length; i++) out += '%' + ('0' + raw.charCodeAt(i).toString(16)).slice(-2);
+      return decodeURIComponent(out);
+    } catch (e) { return ''; }
+  }
+  function utf8ToB64(s) {
+    try {
+      var enc = encodeURIComponent(s || ''), raw = '';
+      for (var i = 0; i < enc.length; i++) {
+        if (enc.charAt(i) === '%') { raw += String.fromCharCode(parseInt(enc.slice(i + 1, i + 3), 16)); i += 2; }
+        else raw += enc.charAt(i);
+      }
+      return btoa(raw);
+    } catch (e) { return ''; }
+  }
+  function bridge() { try { return window.AndroidBridge || null; } catch (e) { return null; } }
 
   function lsGet(k, def) {
     try { var raw = localStorage.getItem(k); return raw ? JSON.parse(raw) : def; } catch (e) { return def; }
@@ -45,6 +72,45 @@
     });
   }
   function attr(s) { return esc(s); }
+  function pushUniq(list, k, max) {
+    var at = list.indexOf(k);
+    if (at >= 0) list.splice(at, 1);
+    list.unshift(k);
+    if (list.length > max) list.length = max;
+    return list;
+  }
+  function isFav(ch) { return !!(ch && S.fav.indexOf(chKey(ch)) >= 0); }
+  function toggleFav(ch) {
+    if (!ch) return false;
+    var k = chKey(ch), at = S.fav.indexOf(k);
+    if (at >= 0) S.fav.splice(at, 1);
+    else pushUniq(S.fav, k, 100);
+    lsSet(K.fav, S.fav);
+    return at < 0;
+  }
+  function markRecent(ch) { if (ch) { pushUniq(S.recent, chKey(ch), 20); lsSet(K.recent, S.recent); } }
+  function sourceLabel(url) {
+    if (/^local:\/\//i.test(url || '')) return '本地 · ' + url.slice(8);
+    var m = /^https?:\/\/([^\/]+)/i.exec(url || '');
+    return m ? m[1] : String(url || '');
+  }
+  function addSource(url, name) {
+    if (!/^https?:\/\//i.test(url || '') && !/^local:\/\//i.test(url || '')) return;
+    for (var i = 0; i < S.sources.length; i++) if (S.sources[i].url === url) return;
+    S.sources.push({ url: url, name: name || sourceLabel(url) });
+    if (S.sources.length > 12) S.sources.shift();
+    lsSet(K.sources, S.sources);
+  }
+  function clearDigit() { if (S.digitTimer) { clearTimeout(S.digitTimer); S.digitTimer = 0; } S.digitBuf = ''; }
+  function recordDiag(msg) {
+    var p = S.player;
+    if (!p) return;
+    if (!p.diag) p.diag = [];
+    var d = new Date();
+    var hh = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ':' + ('0' + d.getSeconds()).slice(-2);
+    p.diag.unshift(hh + ' ' + msg);
+    if (p.diag.length > 6) p.diag.length = 6;
+  }
   function toast(m) { try { if (window.M && window.M.toast) window.M.toast(m); } catch (e) {} }
   function sec() { return window.M && window.M.state ? window.M.state.section : ''; }
   function refreshPage() { try { if (window.M && window.M.go) window.M.go('tv'); } catch (e) {} }
@@ -76,6 +142,22 @@
     priority: savedPriority,
     last: lsGet(K.last, null),
     good: (function () { var g = lsGet(K.good, []); return Object.prototype.toString.call(g) === '[object Array]' ? g : []; })(),
+    fav: arr(lsGet(K.fav, [])),
+    recent: arr(lsGet(K.recent, [])),
+    sources: (function () {
+      var a = arr(lsGet(K.sources, [])).filter(function (x) { return x && /^https?:\/\//i.test(x.url || ''); });
+      if (!a.length && /^https?:\/\//i.test(lsGet(K.source, DEF_SOURCE) || '')) {
+        a.push({ url: lsGet(K.source, DEF_SOURCE), name: '默认信号源' });
+      }
+      return a;
+    })(),
+    epgUrl: lsGet(K.epg, '') || '',
+    epgData: null,
+    localText: '',
+    query: '',
+    searchOpen: false,
+    digitBuf: '',
+    digitTimer: 0,
     channels: [],
     groups: [],
     group: '',
@@ -106,9 +188,11 @@
     while ((m = re.exec(s))) a[m[1].toLowerCase()] = m[2];
     return a;
   }
+  var EPG_AUTO_URL = '';
   function parseM3u(text) {
     var lines = String(text || '').replace(/^\uFEFF/, '').split(/\r?\n/);
     var byKey = {}, out = [], pending = null, grpOverride = '';
+    EPG_AUTO_URL = '';
     for (var i = 0; i < lines.length; i++) {
       var line = lines[i].trim();
       if (!line) continue;
@@ -119,7 +203,7 @@
             var k = pending.group + '\u0001' + pending.name;
             var ch = byKey[k];
             if (!ch) {
-              ch = { name: pending.name, group: pending.group, logo: pending.logo || '', urls: [] };
+              ch = { name: pending.name, group: pending.group, logo: pending.logo || '', tvgId: pending.tvgId || '', urls: [] };
               byKey[k] = ch;
               out.push(ch);
             }
@@ -128,6 +212,10 @@
         }
         pending = null; grpOverride = '';
         continue;
+      }
+      if (line.indexOf('#EXTM3U') === 0) {
+        var headAttrs = parseAttrs(line.slice(7));
+        if (headAttrs['x-tvg-url']) EPG_AUTO_URL = headAttrs['x-tvg-url'];
       }
       if (line.indexOf('#EXTGRP:') === 0) { grpOverride = line.slice(8).trim(); continue; }
       if (line.indexOf('#EXTINF:') === 0) {
@@ -139,11 +227,27 @@
         pending = {
           name: String(a['tvg-name'] || tail || '未命名频道').trim(),
           group: String(grpOverride || a['group-title'] || '未分类').trim(),
-          logo: a['tvg-logo'] || ''
+          logo: a['tvg-logo'] || '',
+          tvgId: a['tvg-id'] || ''
         };
       }
     }
     return out;
+  }
+  function applyM3uText(text) {
+    var list = parseM3u(text);
+    if (!list.length) throw new Error('信号源中没有可播放的频道');
+    S.channels = list;
+    S.groups = buildGroups(list);
+    if (S.group && S.group !== GROUP_FAV && S.group !== GROUP_RECENT && S.groups.indexOf(S.group) < 0) S.group = '';
+    S.loaded = true; S.error = '';
+    S.epgData = null;
+    lsSet(K.cache, { source: S.source, channels: list, groups: S.groups });
+    // 源头自带 EPG 地址且用户未手动配置时自动启用（真正拉取只在打开频道菜单/节目单时按需触发）
+    if (!S.epgUrl && EPG_AUTO_URL && EPG_AUTO_URL !== S.epgUrl) {
+      S.epgUrl = EPG_AUTO_URL;
+      lsSet(K.epg, S.epgUrl);
+    }
   }
   function buildGroups(channels) {
     var seen = {}, out = [];
@@ -190,16 +294,26 @@
     if (S.loading) return;
     S.loading = true; S.error = ''; S.mirror = '';
     refreshPage();
+    if (/^local:\/\//i.test(S.source)) {
+      var txt = S.localText;
+      if (!txt) {
+        try { var lc = lsGet(K.localcache, null); if (lc && lc.text) txt = lc.text; } catch (e) {}
+      }
+      try {
+        if (!txt || txt.indexOf('#EXTINF') < 0) throw new Error('本地 M3U 文件不可用，请在设置中重新导入');
+        applyM3uText(txt);
+      } catch (e) {
+        if (S.channels.length) toast('本地信号源刷新失败：' + ((e && e.message) || '无效文件'));
+        else S.error = (e && e.message) || '本地信号源加载失败';
+      }
+      S.loading = false;
+      afterSource();
+      return;
+    }
     if (window.Api && window.Api.getText) {
       fetchTextAny(sourceCandidates(S.source)).then(function (text) {
         if (!text || (text.indexOf('#EXTINF') < 0)) throw new Error('信号源不是有效的 M3U 列表');
-        var list = parseM3u(text);
-        if (!list.length) throw new Error('信号源中没有可播放的频道');
-        S.channels = list;
-        S.groups = buildGroups(list);
-        if (S.group && S.groups.indexOf(S.group) < 0) S.group = '';
-        S.loaded = true; S.error = '';
-        lsSet(K.cache, { source: S.source, channels: list, groups: S.groups });
+        applyM3uText(text);
       }).catch(function (e) {
         var msg = (e && e.message) || '';
         msg = msg === 'timeout' ? '连接超时，请检查网络或信号源地址' : (msg || '信号源加载失败，请检查地址或网络');
@@ -233,6 +347,43 @@
   function isCurCh(ch) {
     return !!(S.player && S.player.ch && S.player.ch.name === ch.name && S.player.ch.group === ch.group);
   }
+  function emptyState(t, m) {
+    return '<div class="state"><div class="big">▣</div><div class="t">' + esc(t) + '</div><div class="m">' + esc(m) + '</div></div>';
+  }
+  function renderChannelSection(title, list) {
+    return '<div class="section tv-group-sec"><div class="section-head"><h3>' + esc(title) + '</h3>' +
+      '<span class="tv-gcount">' + list.length + ' 个频道</span></div><div class="tv-grid">' +
+      list.map(function (x) {
+        var ch = x.ch, cur = isCurCh(ch);
+        var badge = String(ch.name || 'TV').replace(/[^A-Za-z0-9\u4e00-\u9fa5]/g, '').slice(0, 4).toUpperCase() || 'TV';
+        return '<div class="tv-channel' + (cur ? ' cur' : '') + '" data-act="tv-channel" data-i="' + x.idx + '" data-g="' + attr(ch.group || '') + '" data-k="' + attr((ch.group || '') + '|' + ch.name) + '">' +
+          '<div class="tvc-top"><span class="tvc-badge">' + esc(badge) + '</span>' +
+          (cur ? '<span class="tvc-cur">播放中</span>' : '') +
+          (isFav(ch) ? '<span class="tvc-fav">★</span>' : '') +
+          (ch.logo ? '<img src="' + attr(ch.logo) + '" alt="" onerror="this.style.display=\'none\'">' : '') + '</div>' +
+          '<div class="tvc-name">' + esc(ch.name) + '</div>' +
+          '<div class="tvc-meta">' + esc(ch.group) + ' · ' + ch.urls.length + ' 路备线</div>' +
+          '</div>';
+      }).join('') + '</div></div>';
+  }
+  function orderedChannels() {
+    var out = [], seen = {}, i, j, ch, k;
+    if (S.group === GROUP_FAV || S.group === GROUP_RECENT) {
+      var keys = S.group === GROUP_FAV ? S.fav : S.recent;
+      for (i = 0; i < keys.length; i++) {
+        for (j = 0; j < S.channels.length; j++) {
+          ch = S.channels[j]; k = chKey(ch);
+          if (k === keys[i] && !seen[k]) { seen[k] = 1; out.push({ ch: ch, idx: j }); break; }
+        }
+      }
+      return out;
+    }
+    for (i = 0; i < S.channels.length; i++) {
+      ch = S.channels[i];
+      if (!S.group || ch.group === S.group) out.push({ ch: ch, idx: i });
+    }
+    return out;
+  }
   function menuListHtml() {
     if (S.error) {
       return '<div class="state"><div class="big">⚠</div><div class="t">信号源加载失败</div>' +
@@ -245,44 +396,63 @@
         : '<div class="state"><div class="big">▣</div><div class="t">暂无频道</div><div class="m">请在右上角「⚙ 设置」中填写 M3U 信号源地址</div>' +
           '<div class="tv-err-btns"><button class="btn primary" data-act="tv-settings">打开设置</button></div></div>';
     }
-    var h = '<div class="tv-cats chips scroll" id="tvCats">' +
+    var cats = '<div class="tv-cats chips scroll" id="tvCats">' +
       '<button class="chip' + (!S.group ? ' on' : '') + '" data-act="tv-cat" data-g="">全部分类</button>' +
+      '<button class="chip' + (S.group === GROUP_FAV ? ' on' : '') + '" data-act="tv-cat" data-g="__fav__">★ 收藏' + (S.fav.length ? ' (' + S.fav.length + ')' : '') + '</button>' +
+      '<button class="chip' + (S.group === GROUP_RECENT ? ' on' : '') + '" data-act="tv-cat" data-g="__recent__">◷ 最近</button>' +
       S.groups.map(function (g) {
         return '<button class="chip' + (S.group === g ? ' on' : '') + '" data-act="tv-cat" data-g="' + attr(g) + '">' + esc(g) + '</button>';
       }).join('') + '</div>';
-    var show = S.group ? [S.group] : S.groups;
-    for (var gi = 0; gi < show.length; gi++) {
-      var g = show[gi], list = [];
-      for (var ci = 0; ci < S.channels.length; ci++) if (S.channels[ci].group === g) list.push({ ch: S.channels[ci], idx: ci });
-      if (!list.length) continue;
-      h += '<div class="section tv-group-sec"><div class="section-head"><h3>' + esc(g) + '</h3>' +
-        '<span class="tv-gcount">' + list.length + ' 个频道</span></div><div class="tv-grid">' +
-        list.map(function (x) {
-          var ch = x.ch, cur = isCurCh(ch);
-          var badge = String(ch.name || 'TV').replace(/[^A-Za-z0-9\u4e00-\u9fa5]/g, '').slice(0, 4).toUpperCase() || 'TV';
-          return '<div class="tv-channel' + (cur ? ' cur' : '') + '" data-act="tv-channel" data-i="' + x.idx + '" data-g="' + attr(g) + '" data-k="' + attr(g + '|' + ch.name) + '">' +
-            '<div class="tvc-top"><span class="tvc-badge">' + esc(badge) + '</span>' +
-            (cur ? '<span class="tvc-cur">播放中</span>' : '') +
-            (ch.logo ? '<img src="' + attr(ch.logo) + '" alt="" onerror="this.style.display=\'none\'">' : '') + '</div>' +
-            '<div class="tvc-name">' + esc(ch.name) + '</div>' +
-            '<div class="tvc-meta">' + esc(g) + ' · ' + ch.urls.length + ' 路备线</div>' +
-            '</div>';
-        }).join('') + '</div></div>';
+    var q = String(S.query || '').toLowerCase();
+    if (q) {
+      var found = [];
+      for (var ci = 0; ci < S.channels.length; ci++) {
+        if (String(S.channels[ci].name || '').toLowerCase().indexOf(q) >= 0) found.push({ ch: S.channels[ci], idx: ci });
+      }
+      return cats + (found.length ? renderChannelSection('搜索结果 · ' + q, found)
+        : emptyState('没有匹配的频道', '试试更短的关键词，或按「完成」退出搜索'));
+    }
+    var list = orderedChannels();
+    if (S.group === GROUP_FAV) {
+      return cats + (list.length ? renderChannelSection('★ 收藏频道', list) : emptyState('还没有收藏频道', '在频道卡片上长按确定键即可收藏'));
+    }
+    if (S.group === GROUP_RECENT) {
+      return cats + (list.length ? renderChannelSection('◷ 最近观看', list) : emptyState('还没有观看记录', '看过的频道会自动出现在这里'));
+    }
+    var h = cats;
+    if (S.group) return h + renderChannelSection(S.group, list);
+    for (var gi = 0; gi < S.groups.length; gi++) {
+      var g = S.groups[gi], gl = [];
+      for (var k = 0; k < list.length; k++) if (list[k].ch.group === g) gl.push(list[k]);
+      if (gl.length) h += renderChannelSection(g, gl);
     }
     return h;
   }
   function menuHtml() {
     var cnt = S.channels.length ? S.channels.length + ' 个频道 / ' + S.groups.length + ' 个分类' : '';
+    var searchRow = S.searchOpen
+      ? '<div class="tv-search-row"><input id="tvSearchInput" class="tv-set-input" type="text" value="' + attr(S.query || '') + '" placeholder="输入频道名找台" autocomplete="off">' +
+        '<button class="btn small" data-act="tv-search-clear">清空</button>' +
+        '<button class="btn small primary" data-act="tv-search-close">完成</button></div>'
+      : '';
+    var p = S.player;
+    var diagLine = (p && p.ch)
+      ? '<div class="tv-diag-line">上次播放：' + esc(p.ch.name) + ' · 备线 ' + (p.urlIdx + 1) + '/' + p.ch.urls.length +
+        (p.w && p.h ? ' · ' + p.w + '×' + p.h : '') + ' <button class="btn small" data-act="tv-diag">诊断</button></div>'
+      : '';
     var h = '<div class="tv-menu">' +
       '<div class="tv-menu-head">' +
         '<div class="tv-menu-title">TV <span>看电视</span><em>' + esc(cnt) + '</em></div>' +
         '<div class="tv-menu-headbtns">' +
           '<button class="btn small" data-act="tv-menu-refresh">' + (S.loading ? '刷新中…' : '↻ 刷新信号源') + '</button>' +
+          '<button class="btn small" data-act="tv-search">🔍 找台</button>' +
+          '<button class="btn small" data-act="tv-epg">📅 节目单</button>' +
           '<button class="btn small" data-act="tv-settings">⚙ 设置</button>' +
           '<button class="btn small" data-act="tv-menu-home">影视首页</button>' +
         '</div>' +
       '</div>' +
-      '<div class="tv-menu-hint">上下键 换台 · 左右键 换片源 · 确定键 全屏播放 · 菜单 / 返回键 关闭菜单</div>' +
+      '<div class="tv-menu-hint">上下键 换台 · 左右键 换片源 · 数字键 选台 · 长按确定 收藏 · 菜单 / 返回键 关闭菜单</div>' +
+      searchRow +
       '<div class="tv-menu-body">' +
         '<div class="tv-menu-left" id="tvMenuList">' + menuListHtml() + '</div>' +
         '<div class="tv-menu-preview">' +
@@ -295,6 +465,8 @@
           '</div>' +
           '<div class="tv-prev-name" id="tvPrevName">—</div>' +
           '<div class="tv-prev-meta" id="tvPrevMeta">' + (S.mirror ? '主地址不可用，已切换镜像源' : '确定键进入全屏观看') + '</div>' +
+          '<div class="tv-epg-now" id="tvEpgNow"></div>' +
+          diagLine +
         '</div>' +
       '</div>' +
       '</div>';
@@ -304,6 +476,12 @@
     stopPreview();
     var mh = hostById('tvMenuHost');
     mh.innerHTML = menuHtml();
+    var si = mh.querySelector('#tvSearchInput');
+    if (si) si.addEventListener('input', function () {
+      S.query = si.value.trim();
+      var box = document.getElementById('tvMenuList');
+      if (box) box.innerHTML = menuListHtml();
+    });
   }
   function openMenu() {
     if (!S.inTv || S.menuOpen) return;
@@ -315,6 +493,15 @@
     // 焦点落在正在播放的频道上（没有则第一个频道），没有频道时落到错误区的重试/设置按钮
     if (!focusSel('.tv-channel.cur')) {
       if (!focusSel('.tv-channel')) focusSel('.tv-err-btns .btn.primary');
+    }
+    // 仅在打开频道菜单时按需加载一次 EPG，不常驻轮询、不影响影视播放
+    if (S.epgUrl && !S.epgData) {
+      loadEpg(false).then(function () {
+        if (!S.menuOpen) return;
+        var card = document.querySelector('.tv-channel.tv-focus');
+        var idx = card ? parseInt(card.dataset.i, 10) : -1;
+        if (!isNaN(idx) && S.channels[idx]) setPrevMeta(S.channels[idx]);
+      });
     }
   }
   function closeMenu(resume) {
@@ -356,10 +543,76 @@
     dropPreview();
     releasePrevVideo();
   }
+  // ---------- EPG 节目单（仅配置了 XMLTV 地址时按需加载，不常驻轮询） ----------
+  function epgTime(s) {
+    if (!s || s.length < 12) return 0;
+    var tz = 'Z', m = /([+-])(\d{2})(\d{2})$/.exec(s);
+    if (m) { tz = m[1] + m[2] + ':' + m[3]; s = s.slice(0, -5); }
+    var iso = s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6, 8) + 'T' +
+      s.slice(8, 10) + ':' + s.slice(10, 12) + ':' + (s.slice(12, 14) || '00');
+    var t = Date.parse(iso + tz);
+    return isNaN(t) ? 0 : t;
+  }
+  function parseXmltv(text) {
+    var now = Date.now(), from = now - 3 * 3600000, to = now + 24 * 3600000;
+    var byName = {}, re = /<programme\b([^>]*)>([\s\S]*?)<\/programme>/gi, m;
+    while ((m = re.exec(text || ''))) {
+      var attrs = parseAttrs(m[1]);
+      var st = epgTime(attrs.start), en = epgTime(attrs.stop);
+      if (!st || !en || en < from || st > to) continue;
+      var tm = /<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(m[2]);
+      if (!tm) continue;
+      var title = String(tm[1]).replace(/<!\[CDATA\[|\]\]>/g, '').replace(/<[^>]+>/g, '').trim();
+      var ch = String(attrs.channel || '').trim().toLowerCase();
+      if (!title || !ch) continue;
+      if (!byName[ch]) byName[ch] = [];
+      if (byName[ch].length < 60) byName[ch].push({ s: st, e: en, t: title });
+    }
+    for (var k in byName) if (byName.hasOwnProperty(k)) byName[k].sort(function (a, b) { return a.s - b.s; });
+    return { byName: byName, at: now };
+  }
+  function loadEpg(force) {
+    if (!S.epgUrl || !window.Api || !window.Api.getText) return Promise.resolve(null);
+    if (!force && S.epgData && Date.now() - S.epgData.at < 30 * 60000) return Promise.resolve(S.epgData);
+    return window.Api.getText(S.epgUrl).then(function (txt) {
+      if (!txt || txt.indexOf('<programme') < 0) throw new Error('EPG 数据无效');
+      S.epgData = parseXmltv(txt);
+      return S.epgData;
+    }).catch(function () { return S.epgData || null; });
+  }
+  function epgNow(ch) {
+    if (!ch || !S.epgData) return null;
+    var names = [String(ch.name || '').toLowerCase(), String(ch.tvgId || '').toLowerCase()];
+    var list = null, i;
+    for (i = 0; i < names.length && !list; i++) if (names[i]) list = S.epgData.byName[names[i]];
+    if (!list) {
+      var norm = names[0].replace(/[\s\-_]/g, '');
+      for (var k in S.epgData.byName) {
+        if (norm && k.replace(/[\s\-_]/g, '') === norm) { list = S.epgData.byName[k]; break; }
+      }
+    }
+    if (!list || !list.length) return null;
+    var now = Date.now(), curP = null, nextP = null;
+    for (var j = 0; j < list.length; j++) {
+      if (list[j].s <= now && list[j].e > now) curP = list[j];
+      else if (list[j].s > now) { nextP = list[j]; break; }
+    }
+    if (!curP) return null;
+    return { cur: curP, next: nextP, list: list };
+  }
+  function hhmm(ts) {
+    var d = new Date(ts);
+    return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  }
   function setPrevMeta(ch) {
     var n = document.getElementById('tvPrevName'); if (n) n.textContent = ch.name || '';
     var m = document.getElementById('tvPrevMeta');
-    if (m) m.textContent = (ch.group || '') + ' · ' + (ch.urls ? ch.urls.length : 0) + ' 路备线 · 确定键全屏观看';
+    if (m) m.textContent = (ch.group || '') + ' · ' + (ch.urls ? ch.urls.length : 0) + ' 路备线 · 确定键全屏观看' + (isFav(ch) ? ' · ★已收藏' : '');
+    var e = document.getElementById('tvEpgNow');
+    if (e) {
+      var info = epgNow(ch);
+      e.innerHTML = info ? ('正在播：' + esc(info.cur.t) + (info.next ? '<br>接下来：' + esc(info.next.t) : '')) : '';
+    }
     prevStatus('即将预览…', true);
   }
   function startPreview(idx) {
@@ -468,6 +721,13 @@
         '<button class="tv-select-opt' + (isTv ? ' on' : '') + '" data-act="tv-priority-opt" data-v="tv"><span>TV优先</span><i>' + (isTv ? '✓' : '') + '</i></button>' +
         '</div>';
     }
+    var srcRows = S.sources.map(function (x, i) {
+      var on = x.url === S.source;
+      return '<div class="tv-src-item' + (on ? ' on' : '') + '">' +
+        '<span class="tv-src-name">' + esc(x.name || sourceLabel(x.url)) + '</span>' +
+        '<button class="btn small' + (on ? ' primary' : '') + '" data-act="tv-source-use" data-i="' + i + '">' + (on ? '使用中' : '使用') + '</button>' +
+        '<button class="btn small" data-act="tv-source-del" data-i="' + i + '">删除</button></div>';
+    }).join('');
     return '<div class="sheet-mask" data-act="tv-settings-mask"><div class="sheet tv-settings-sheet" data-stop="1">' +
       '<button class="close" data-act="tv-settings-close">✕</button>' +
       '<h2 style="margin:0 0 4px;font-size:25px;font-weight:700">设置</h2>' +
@@ -476,8 +736,11 @@
       '<div class="tv-set-label">自定义信号源</div>' +
       '<input id="tvSourceInput" class="tv-set-input" type="text" value="' + attr(S.source) + '" placeholder="' + attr(DEF_SOURCE) + '" autocomplete="off">' +
       '<div class="tv-set-btns"><button class="btn primary" data-act="tv-settings-save">保存并刷新</button>' +
-      '<button class="btn" data-act="tv-settings-default">恢复默认</button></div>' +
-      '<div class="tv-set-hint">支持标准 M3U 列表，按 group-title 分类；同名频道的多个地址自动作为备线。默认：' + esc(DEF_SOURCE) + '</div></div>' +
+      '<button class="btn" data-act="tv-settings-default">恢复默认</button>' +
+      '<button class="btn" data-act="tv-source-add">＋ 加入列表</button>' +
+      '<button class="btn" data-act="tv-import-file">导入本地 M3U</button></div>' +
+      '<div class="tv-set-hint">支持标准 M3U 列表，按 group-title 分类；同名频道的多个地址自动作为备线。默认：' + esc(DEF_SOURCE) + '</div>' +
+      (srcRows ? '<div class="tv-src-list">' + srcRows + '</div>' : '') + '</div>' +
       '<div class="tv-set-row tv-set-priority-row">' +
       '<div class="tv-set-label">启动优先级</div>' +
       '<div class="tv-select-wrap">' +
@@ -487,6 +750,20 @@
       '<div class="tv-set-hint">' + (isTv
         ? 'TV优先：每次启动直接打开上次关闭的 TV 频道画面' + (last ? '（上次：' + esc(last.name) + '）' : '（尚无上次频道，将播放第一个频道）')
         : '影视优先：每次启动后处在影视首页，可在右上角 TV 标签随时看电视') + '</div></div>' +
+      '<div class="tv-set-cat"><span class="tv-set-cat-tag">EPG / 备份</span><span class="tv-set-cat-line"></span></div>' +
+      '<div class="tv-set-row">' +
+      '<div class="tv-set-label">EPG 节目单地址（XMLTV，可选）</div>' +
+      '<input id="tvEpgInput" class="tv-set-input" type="text" value="' + attr(S.epgUrl) + '" placeholder="留空则不加载节目单" autocomplete="off">' +
+      '<div class="tv-set-btns"><button class="btn primary" data-act="tv-epg-save">保存 EPG 地址</button>' +
+      '<button class="btn" data-act="tv-epg-clear">清空 EPG</button></div>' +
+      '<div class="tv-set-hint">仅当信号源带 tvg-id / x-tvg-url 或手动填入 XMLTV 地址时显示节目单；按需加载，不常驻轮询。</div></div>' +
+      '<div class="tv-set-row">' +
+      '<div class="tv-set-label">设置备份与播放诊断</div>' +
+      '<div class="tv-set-btns"><button class="btn" data-act="tv-backup-export">导出设置</button>' +
+      '<button class="btn" data-act="tv-backup-import">恢复本机备份</button>' +
+      '<button class="btn" data-act="tv-backup-pick">从文件恢复</button>' +
+      '<button class="btn" data-act="tv-diag">播放诊断</button></div>' +
+      '<div class="tv-set-hint">备份写入应用私有目录，无需存储权限；含信号源、启动优先级、收藏、最近观看与好频道记录。</div></div>' +
       '<div class="tv-set-btns" style="margin-top:20px">' +
       '<button class="btn" data-act="tv-settings-clearlast">清除上次频道</button>' +
       '<button class="btn" data-act="tv-settings-close">关闭</button></div>' +
@@ -505,15 +782,185 @@
     var host = document.getElementById('tvSettingsHost');
     return !!(host && host.children.length);
   }
-  function saveSource(url) {
-    if (!/^https?:\/\//i.test(url)) { toast('请输入以 http:// 或 https:// 开头的信号源地址'); return; }
+  function saveSource(url, addOnly) {
+    if (!/^https?:\/\//i.test(url || '')) { toast('请输入以 http:// 或 https:// 开头的信号源地址'); return; }
+    if (addOnly) {
+      addSource(url);
+      toast('已加入信号源列表');
+      if (isSettingsOpen()) openSettings('[data-act="tv-source-add"]');
+      return;
+    }
     S.source = url;
     lsSet(K.source, url);
+    addSource(url);
     S.channels = []; S.groups = []; S.group = ''; S.loaded = false; S.error = '';
+    S.epgData = null;
     lsDel(K.cache);
     closeSettings();
     if (sec() !== 'tv') refreshPage();
     else fetchSource();
+  }
+  function useSource(url) {
+    if (/^https?:\/\//i.test(url || '')) { saveSource(url); return; }
+    if (/^local:\/\//i.test(url || '')) {
+      S.source = url;
+      lsSet(K.source, url);
+      S.channels = []; S.groups = []; S.group = ''; S.loaded = false; S.error = '';
+      lsDel(K.cache);
+      closeSettings();
+      if (sec() !== 'tv') refreshPage();
+      else fetchSource();
+    }
+  }
+  function refreshAfterSettings() {
+    S.channels = []; S.groups = []; S.group = ''; S.loaded = false; S.error = '';
+    S.epgData = null;
+    lsDel(K.cache);
+    closeSettings();
+    if (sec() !== 'tv') refreshPage();
+    else fetchSource();
+  }
+
+  // ---------- 设置备份与文件导入 ----------
+  function exportBackup() {
+    var b = bridge();
+    if (!b || !b.saveBackup) { toast('当前环境不支持备份'); return; }
+    var data = {
+      v: 1, source: S.source, sources: S.sources, priority: S.priority,
+      last: S.last, good: S.good, fav: S.fav, recent: S.recent, epg: S.epgUrl,
+      local: S.localText && S.localText.length < 600000 ? S.localText : ''
+    };
+    try { b.saveBackup(utf8ToB64(JSON.stringify(data))); }
+    catch (e) { toast('导出失败'); }
+  }
+  function applyBackup(text) {
+    var d;
+    try { d = JSON.parse(text); } catch (e) { toast('备份文件格式无效'); return; }
+    if (!d || typeof d !== 'object') { toast('备份文件格式无效'); return; }
+    if (typeof d.source === 'string' && /^(https?:\/\/|local:\/\/)/i.test(d.source)) { S.source = d.source; lsSet(K.source, S.source); }
+    if (Object.prototype.toString.call(d.sources) === '[object Array]') { S.sources = d.sources; lsSet(K.sources, S.sources); }
+    if (d.priority === 'tv' || d.priority === 'media') { S.priority = d.priority; lsSet(K.priority, d.priority); }
+    if (d.last) { S.last = d.last; lsSet(K.last, d.last); }
+    if (Object.prototype.toString.call(d.good) === '[object Array]') { S.good = d.good; lsSet(K.good, S.good); }
+    if (Object.prototype.toString.call(d.fav) === '[object Array]') { S.fav = d.fav; lsSet(K.fav, S.fav); }
+    if (Object.prototype.toString.call(d.recent) === '[object Array]') { S.recent = d.recent; lsSet(K.recent, S.recent); }
+    if (typeof d.epg === 'string') { S.epgUrl = d.epg; lsSet(K.epg, S.epgUrl); }
+    if (typeof d.local === 'string' && d.local) { S.localText = d.local; try { lsSet(K.localcache, { text: d.local }); } catch (e) {} }
+    toast('设置已恢复，正在刷新信号源');
+    refreshAfterSettings();
+  }
+  function pickLocalFile(id) {
+    var b = bridge();
+    if (!b || !b.pickFile) { toast('当前环境不支持文件选择'); return; }
+    try { b.pickFile(id); } catch (e) { toast('无法打开文件选择器'); }
+  }
+  function handlePickedFile(id, b64) {
+    var text = b64ToUtf8(b64);
+    if (!text) { toast('读取文件失败或文件超过 2MB'); return; }
+    if (id === 'bak') { applyBackup(text); return; }
+    if (id === 'm3u') {
+      if (text.indexOf('#EXTINF') < 0) { toast('所选文件不是有效的 M3U 列表'); return; }
+      var list = parseM3u(text);
+      if (!list.length) { toast('文件中没有可播放的频道'); return; }
+      S.localText = text;
+      try { lsSet(K.localcache, { text: text }); } catch (e) { toast('文件较大，重启后需重新导入'); }
+      S.source = 'local://m3u';
+      lsSet(K.source, S.source);
+      addSource(S.source, '本地 M3U');
+      toast('已导入本地 M3U：' + list.length + ' 个频道');
+      refreshAfterSettings();
+    }
+  }
+
+  // ---------- EPG 节目单弹层 ----------
+  function epgHost() { return hostById('tvEpgHost'); }
+  function isEpgOpen() { var h = document.getElementById('tvEpgHost'); return !!(h && h.children.length); }
+  function epgIndex() {
+    var cur = S.player && S.player.ch;
+    if (!cur) return 0;
+    for (var i = 0; i < S.channels.length; i++) {
+      if (S.channels[i].name === cur.name && S.channels[i].group === cur.group) return i;
+    }
+    return 0;
+  }
+  function epgHtml() {
+    var ch = S.channels[epgIndex()];
+    var info = ch ? epgNow(ch) : null;
+    var body = '';
+    if (!S.epgUrl) {
+      body = emptyState('尚未配置 EPG 地址', '在设置中填入 XMLTV 节目单地址后即可查看正在播与接下来播出的节目') +
+        '<div class="tv-err-btns"><button class="btn primary" data-act="tv-epg-settings">去设置</button></div>';
+    } else if (!info) {
+      body = '<div class="state"><div class="big">◷</div><div class="t">' + esc(ch ? ch.name : '当前频道') + ' 暂无节目数据</div>' +
+        '<div class="m">可能 EPG 尚未加载，或该频道未匹配到节目单</div>' +
+        '<div class="tv-err-btns"><button class="btn primary" data-act="tv-epg-refresh">刷新节目单</button></div></div>';
+    } else {
+      body = '<div class="tv-epg-rows">' + info.list.map(function (x) {
+        var now = Date.now(), on = x.s <= now && x.e > now;
+        return '<div class="tv-epg-row' + (on ? ' on' : '') + '"><span class="tv-epg-time">' + hhmm(x.s) + '–' + hhmm(x.e) + '</span>' +
+          '<span class="tv-epg-title">' + esc(x.t) + '</span>' + (on ? '<span class="tv-epg-live">正在播出</span>' : '') + '</div>';
+      }).join('') + '</div>';
+    }
+    return '<div class="sheet-mask" data-act="tv-epg-mask"><div class="sheet tv-epg-sheet" data-stop="1">' +
+      '<button class="close" data-act="tv-epg-close">✕</button>' +
+      '<h2 style="margin:0 0 6px;font-size:24px;font-weight:700">节目单 · ' + esc(ch ? ch.name : '—') + '</h2>' +
+      '<div class="tv-set-btns" style="margin:0 0 12px">' +
+        '<button class="btn small" data-act="tv-epg-prev">◀ 上一频道</button>' +
+        '<button class="btn small" data-act="tv-epg-next">下一频道 ▶</button>' +
+        '<button class="btn small" data-act="tv-epg-refresh">↻ 刷新</button></div>' +
+      body + '</div></div>';
+  }
+  function openEpg() {
+    closeSettings();
+    epgHost().innerHTML = epgHtml();
+    focusSel('[data-act="tv-epg-close"]');
+    if (S.epgUrl) loadEpg(false).then(function () {
+      if (isEpgOpen()) { epgHost().innerHTML = epgHtml(); focusSel('[data-act="tv-epg-close"]'); }
+    });
+  }
+  function closeEpg() {
+    var h = document.getElementById('tvEpgHost');
+    if (h) h.innerHTML = '';
+  }
+  function epgStep(dir) {
+    if (!S.channels.length) return;
+    var i = epgIndex(), n = S.channels.length;
+    i = (i + dir + n) % n;
+    playChannelObj(S.channels[i]);
+    closeEpg();
+    openEpg();
+  }
+
+  // ---------- 播放诊断弹层 ----------
+  function diagHost() { return hostById('tvDiagHost'); }
+  function isDiagOpen() { var h = document.getElementById('tvDiagHost'); return !!(h && h.children.length); }
+  function openDiag() {
+    var p = S.player;
+    var info = [
+      ['信号源', sourceLabel(S.source)],
+      ['频道', p && p.ch ? p.ch.name + '（' + p.ch.group + '）' : '未播放'],
+      ['当前备线', p && p.ch ? (p.urlIdx + 1) + ' / ' + p.ch.urls.length : '—'],
+      ['画面分辨率', p && p.w ? p.w + '×' + p.h : '—'],
+      ['播放状态', p ? (p.error || p.status || ((p.diag && p.diag.length) ? '近期有播放异常，详见下方事件' : '正常播放')) : '—'],
+      ['EPG 地址', S.epgUrl || '未配置'],
+      ['收藏 / 最近', S.fav.length + ' / ' + S.recent.length]
+    ].map(function (x) {
+      return '<div class="tv-diag-row"><span>' + esc(x[0]) + '</span><b>' + esc(x[1]) + '</b></div>';
+    }).join('');
+    var errs = p && p.diag && p.diag.length
+      ? '<div class="tv-set-label" style="margin-top:14px">最近播放事件</div><div class="tv-diag-errs">' +
+        p.diag.map(function (e) { return '<div>' + esc(e) + '</div>'; }).join('') + '</div>'
+      : '';
+    diagHost().innerHTML = '<div class="sheet-mask" data-act="tv-diag-mask"><div class="sheet tv-diag-sheet" data-stop="1">' +
+      '<button class="close" data-act="tv-diag-close">✕</button>' +
+      '<h2 style="margin:0 0 12px;font-size:24px;font-weight:700">播放诊断</h2>' + info + errs +
+      '<div class="tv-set-btns" style="margin-top:16px"><button class="btn primary" data-act="tv-diag-close">关闭</button></div>' +
+      '</div></div>';
+    focusSel('[data-act="tv-diag-close"]');
+  }
+  function closeDiag() {
+    var h = document.getElementById('tvDiagHost');
+    if (h) h.innerHTML = '';
   }
 
   // ---------- 确认返回影视页 ----------
@@ -544,7 +991,34 @@
 
   // ---------- 全屏观看（看电视） ----------
   var seq = 0, prevSeq = 0, osdTimer = 0;
-  function clearWd(p) { if (p && p.wd) { clearTimeout(p.wd); p.wd = 0; } }
+  function clearWd(p) { if (p && p.wd) { clearTimeout(p.wd); p.wd = 0; } clearStall(p); }
+  function clearStall(p) { if (p && p.stallWd) { clearTimeout(p.stallWd); p.stallWd = 0; } }
+  function frameCount(v) {
+    try { if (v.getVideoPlaybackQuality) return v.getVideoPlaybackQuality().totalVideoFrames || 0; } catch (e) {}
+    try { return v.webkitDecodedFrameCount || 0; } catch (e) { return 0; }
+  }
+  // 起播后「不报错但一直缓冲」的假活检测：以解码帧数是否推进为准（直播 currentTime 会被回补分片带着走，不可靠）
+  function armStall(p, token) {
+    clearStall(p);
+    p.stallWd = setTimeout(function () {
+      if (S.player !== p || p.token !== token || p.stalled) return;
+      var v = document.getElementById('video');
+      var now = Date.now();
+      var fc = frameCount(v);
+      var moved = fc > (p.lastFrames || 0);
+      p.lastFrames = fc;
+      var fresh = now - (p.lastFragAt || 0) < 6000;
+      if (!v || v.paused || moved || (fresh && v.readyState >= 3)) { p.stallCount = 0; armStall(p, token); return; }
+      p.stallCount = (p.stallCount || 0) + 1;
+      if (p.stallCount >= 3) {
+        p.stalled = true;
+        recordDiag('起播后持续无画面推进，自动切换备线');
+        nextLine(p, token);
+        return;
+      }
+      armStall(p, token);
+    }, 5000);
+  }
   function destroyHls() {
     var p = S.player;
     if (!p) return;
@@ -559,7 +1033,10 @@
   function showOsd(main, sub) {
     var el = document.getElementById('tvOsd');
     if (!el) return;
-    el.innerHTML = '<div class="osd-main">' + esc(main) + '</div>' + (sub ? '<div class="osd-sub">' + esc(sub) + '</div>' : '');
+    var epg = (S.player && S.player.ch) ? epgNow(S.player.ch) : null;
+    var allSub = sub || '';
+    if (epg) allSub += (allSub ? ' · ' : '') + '正在播：' + epg.cur.t;
+    el.innerHTML = '<div class="osd-main">' + esc(main) + '</div>' + (allSub ? '<div class="osd-sub">' + esc(allSub) + '</div>' : '');
     el.classList.add('show');
     if (osdTimer) clearTimeout(osdTimer);
     osdTimer = setTimeout(function () {
@@ -571,6 +1048,7 @@
   function saveLast(ch, url) {
     S.last = { name: ch.name, group: ch.group, url: url || ch.urls[0], source: S.source };
     lsSet(K.last, S.last);
+    markRecent(ch);
   }
   function updateStatus() {
     var p = S.player; if (!p) return;
@@ -693,6 +1171,7 @@
     var token = ++seq;
     clearWd(p);
     p.token = token; p.mediaRecover = 0; p.errFocused = false;
+    p.stalled = false; p.stallCount = 0; p.lastFragAt = Date.now(); p.lastTickTime = 0;
     p.status = '正在连接备线 ' + (p.urlIdx + 1) + '/' + p.ch.urls.length + '…'; p.error = '';
     destroyHls();
     updateStatus();
@@ -701,15 +1180,21 @@
     // 单路超时保护：迟迟没有数据就自动切下一条备线
     p.wd = setTimeout(function () {
       if (S.player !== p || p.token !== token) return;
-      if (v.readyState < 1) nextLine(p, token);
+      if (v.readyState < 1) { recordDiag('备线 ' + (p.urlIdx + 1) + ' 起播超时'); nextLine(p, token); }
     }, LINE_TIMEOUT);
     v.onplaying = function () {
       if (S.player !== p || p.token !== token) return;
       clearWd(p); p.status = ''; p.error = ''; p.autoFallback = false; updateStatus();
+      p.lastFragAt = Date.now();
+      p.lastFrames = frameCount(v);
+      p.lastTickTime = v.currentTime || 0;
+      p.w = v.videoWidth || 0; p.h = v.videoHeight || 0;
+      if (p.w && p.h) recordDiag('备线 ' + (p.urlIdx + 1) + ' 起播 ' + p.w + '×' + p.h);
+      armStall(p, token);
       markGood(p.ch);
     };
     v.onwaiting = function () { if (S.player === p && p.token === token && !p.status && !p.error) { p.status = '缓冲中…'; updateStatus(); } };
-    v.onerror = function () { nextLine(p, token); };
+    v.onerror = function () { recordDiag('备线 ' + (p.urlIdx + 1) + ' 视频错误'); nextLine(p, token); };
     // 直播分片动辄 5–10MB，不能经原生桥 base64 回传（旧 WebView 会因超大 eval 字符串卡死/OOM）；
     // 页面是 file:// 且已开 universal access + 允许混合内容，hls.js 直接用 WebView 自带 XHR 拉流最稳。
     if (/\.m3u8(\?|$)/i.test(url) && window.Hls && window.Hls.isSupported()) {
@@ -722,16 +1207,21 @@
       hls.on(window.Hls.Events.MANIFEST_PARSED, function () {
         if (S.player === p && p.token === token) { var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); }
       });
+      hls.on(window.Hls.Events.FRAG_BUFFERED, function () {
+        if (S.player === p && p.token === token) p.lastFragAt = Date.now();
+      });
       hls.on(window.Hls.Events.ERROR, function (ev, data) {
         if (S.player !== p || p.token !== token || !data) return;
         if (!data.fatal) {
           // 画面还没起来就出现网络类非致命错误：这条备线不通，直接换下一条
           if (v.readyState < 1 && data.type === window.Hls.ErrorTypes.NETWORK_ERROR &&
               (data.details === 'fragLoadTimeOut' || data.details === 'fragLoadError' || data.details === 'levelLoadTimeOut')) {
+            recordDiag('备线 ' + (p.urlIdx + 1) + ' ' + data.details);
             nextLine(p, token);
           }
           return;
         }
+        recordDiag('备线 ' + (p.urlIdx + 1) + ' 致命错误 ' + (data.details || data.type || ''));
         if (data.type === window.Hls.ErrorTypes.MEDIA_ERROR && p.mediaRecover < 2) {
           p.mediaRecover++;
           p.status = '解码异常，正在恢复…'; updateStatus(); hls.recoverMediaError();
@@ -756,8 +1246,10 @@
     saveLast(ch, url);
     destroyHls();
     hideOsd();
-    S.player = { ch: ch, urlIdx: urlIdx, status: '', error: '', hls: null, token: 0, wd: 0, mediaRecover: 0, errFocused: false,
+    S.player = { ch: ch, urlIdx: urlIdx, status: '', error: '', hls: null, token: 0, wd: 0, stallWd: 0, stallCount: 0,
+      stalled: false, lastFragAt: 0, lastTickTime: 0, w: 0, h: 0, diag: [], mediaRecover: 0, errFocused: false,
       autoFallback: !!(opts && opts.autoFallback), autoTried: (opts && opts.autoTried) ? opts.autoTried.slice() : [], hops: (opts && opts.hops) || 0 };
+    clearDigit();
     renderPlayer();
     startUrl(url);
   }
@@ -834,25 +1326,67 @@
     S.inTv = false;
     closeDialog();
     closeSettings();
+    closeEpg();
+    closeDiag();
+    clearDigit();
     S.menuOpen = false;
     S.prioMenu = false;
+    S.searchOpen = false;
+    S.query = '';
     stopPreview();
     var mh = document.getElementById('tvMenuHost'); if (mh) mh.innerHTML = '';
     stopMain();
     try { rootEl().classList.remove('tv-watching'); } catch (e) {}
   }
 
+  // ---------- 数字键选台 ----------
+  function handleDigit(d) {
+    if (!/^[0-9]$/.test(d || '')) return;
+    clearDigit();
+    if (d === '0') { toast('频道号从 1 开始'); return; }
+    S.digitBuf = d.slice(0, 3);
+    var list = visibleChannels();
+    showOsd('频道 ' + S.digitBuf + '…', '继续输入数字或等待 1.5 秒自动跳台');
+    S.digitTimer = setTimeout(function () {
+      S.digitTimer = 0;
+      var buf = S.digitBuf; S.digitBuf = '';
+      var n = parseInt(buf, 10), ch = list[n - 1];
+      if (ch) {
+        playChannelObj(ch);
+        showOsd(ch.name, '数字键选台 · ' + buf);
+      } else {
+        showOsd('频道 ' + buf, '当前范围只有 ' + list.length + ' 个频道');
+      }
+    }, DIGIT_TIMEOUT);
+  }
+  // 频道卡片长按确定键：收藏 / 取消收藏
+  function longOk() {
+    if (!S.menuOpen) return;
+    var card = document.querySelector('.tv-channel.tv-focus');
+    if (!card) return;
+    var idx = parseInt(card.dataset.i, 10);
+    var ch = S.channels[idx];
+    if (!ch) return;
+    var on = toggleFav(ch);
+    toast((on ? '★ 已收藏 ' : '已取消收藏 ') + ch.name);
+    renderMenu();
+    focusSel('.tv-channel[data-i="' + idx + '"]');
+  }
+
   // 遥控器按键在观看态下的直通处理（由 tv.js 在导航前调用；返回 true 表示已消费）
-  function remote(act) {
+  function remote(act, arg) {
     if (!S.inTv) return false;
     if (act === 'menu') {
+      if (isEpgOpen()) { closeEpg(); return true; }
+      if (isDiagOpen()) { closeDiag(); return true; }
       if (S.dialog || S.prioMenu) return false;
       if (isSettingsOpen()) return false;
       if (S.menuOpen) { closeMenu(true); return true; }
       if (S.player) { openMenu(); return true; }
       return false;
     }
-    if (S.menuOpen || S.prioMenu || S.dialog || isSettingsOpen()) return false;
+    if (S.menuOpen || S.prioMenu || S.dialog || isSettingsOpen() || isEpgOpen() || isDiagOpen()) return false;
+    if (act === 'digit') { handleDigit(arg); return true; }
     if (!S.player) return false;
     if (S.player.error) return false;   // 错误态把焦点交给错误区按钮
     switch (act) {
@@ -872,6 +1406,91 @@
         S.group = t.dataset.g || '';
         renderMenu();
         break;
+      case 'tv-search':
+        S.searchOpen = true; S.query = '';
+        renderMenu();
+        focusSel('#tvSearchInput');
+        toast('按确定键输入频道名');
+        break;
+      case 'tv-search-clear': {
+        S.query = '';
+        var si = document.getElementById('tvSearchInput');
+        if (si) si.value = '';
+        var box = document.getElementById('tvMenuList');
+        if (box) box.innerHTML = menuListHtml();
+        focusSel('#tvSearchInput');
+        break;
+      }
+      case 'tv-search-close':
+        S.searchOpen = false; S.query = '';
+        renderMenu();
+        focusSel('.tv-cats .chip');
+        break;
+      case 'tv-epg': openEpg(); break;
+      case 'tv-epg-close':
+      case 'tv-epg-mask':
+        if (act === 'tv-epg-close' || e.target === t) closeEpg();
+        break;
+      case 'tv-epg-prev': epgStep(-1); break;
+      case 'tv-epg-next': epgStep(1); break;
+      case 'tv-epg-refresh':
+        loadEpg(true).then(function () {
+          if (isEpgOpen()) { epgHost().innerHTML = epgHtml(); focusSel('[data-act="tv-epg-close"]'); }
+        });
+        break;
+      case 'tv-epg-settings':
+        closeEpg(); openSettings(); break;
+      case 'tv-diag': openDiag(); break;
+      case 'tv-diag-close':
+      case 'tv-diag-mask':
+        if (act === 'tv-diag-close' || e.target === t) closeDiag();
+        break;
+      case 'tv-source-add': {
+        var inpAdd = document.getElementById('tvSourceInput');
+        saveSource(inpAdd ? inpAdd.value.trim() : '', true);
+        break;
+      }
+      case 'tv-source-use': {
+        var ui = parseInt(t.dataset.i, 10);
+        if (S.sources[ui]) useSource(S.sources[ui].url);
+        break;
+      }
+      case 'tv-source-del': {
+        var di = parseInt(t.dataset.i, 10);
+        if (S.sources[di]) {
+          var removed = S.sources.splice(di, 1)[0];
+          lsSet(K.sources, S.sources);
+          if (removed.url === S.source) {
+            var next = S.sources.length ? S.sources[0].url : DEF_SOURCE;
+            saveSource(next);
+          } else openSettings('[data-act="tv-source-del"][data-i="' + Math.max(0, di - 1) + '"]');
+        }
+        break;
+      }
+      case 'tv-import-file': pickLocalFile('m3u'); break;
+      case 'tv-epg-save': {
+        var ein = document.getElementById('tvEpgInput');
+        var eu = ein ? ein.value.trim() : '';
+        if (eu && !/^https?:\/\//i.test(eu)) { toast('EPG 地址需以 http:// 或 https:// 开头'); break; }
+        S.epgUrl = eu; S.epgData = null;
+        if (eu) lsSet(K.epg, eu); else lsDel(K.epg);
+        toast(eu ? '已保存 EPG 地址，打开节目单时按需加载' : '已清空 EPG 地址');
+        openSettings('[data-act="tv-epg-save"]');
+        break;
+      }
+      case 'tv-epg-clear':
+        S.epgUrl = ''; S.epgData = null; lsDel(K.epg);
+        toast('已清空 EPG 地址');
+        openSettings('[data-act="tv-epg-clear"]');
+        break;
+      case 'tv-backup-export': exportBackup(); break;
+      case 'tv-backup-import': {
+        var bb = bridge();
+        if (bb && bb.loadBackup) { try { bb.loadBackup(); } catch (e) { toast('读取备份失败'); } }
+        else toast('当前环境不支持备份恢复');
+        break;
+      }
+      case 'tv-backup-pick': pickLocalFile('bak'); break;
       case 'tv-refresh':
       case 'tv-retry':
       case 'tv-menu-refresh':
@@ -935,16 +1554,29 @@
       default: break;
     }
   }
-  function escape() {
+  function handleEscape() {
     if (S.dialog) { closeDialog(); return true; }
     if (isSettingsOpen()) { closeSettings(); return true; }
+    if (isDiagOpen()) { closeDiag(); return true; }
+    if (isEpgOpen()) { closeEpg(); return true; }
     if (S.menuOpen) {
+      if (S.searchOpen) { S.searchOpen = false; S.query = ''; renderMenu(); focusSel('.tv-cats .chip'); return true; }
       if (S.player) { closeMenu(true); return true; }
       openDialog(); return true;
     }
     if (S.inTv) { openDialog(); return true; }
     return false;
   }
+
+  // 原生文件选择 / 备份回调
+  window.__mujianFileResult = function (id, b64) { handlePickedFile(id, b64); };
+  window.__mujianBackupResult = function (kind, a, b) {
+    if (kind === 'save') toast(a === '1' ? ('已导出设置：' + b) : '导出设置失败');
+    else if (kind === 'load') {
+      if (a) applyBackup(b64ToUtf8(a));
+      else toast('本机没有备份文件，请先导出设置');
+    }
+  };
 
   function onAppReady() {
     if (S.priority !== 'tv') return;
@@ -955,7 +1587,7 @@
   window.TvSource = {
     render: function () { return ''; },
     ensure: ensure, onAppReady: onAppReady,
-    handle: handle, escape: escape, remote: remote, onFocus: onFocus,
+    handle: handle, escape: handleEscape, remote: remote, onFocus: onFocus, longOk: longOk,
     enter: enter, leave: leave,
     isPlaying: function () { return !!S.player; },
     closePlayer: function () { if (S.menuOpen) closeMenu(true); else stopMain(); }

@@ -38,7 +38,7 @@
     try { if (Math.abs(scrollYNow() - lockY) > 0.5) window.scrollTo(0, lockY); } catch (e) {}
   }
   function syncOverlayLock() {
-    var on = !!doc.querySelector('#detailHost:not(:empty), #playerHost:not(:empty), #topicHost:not(:empty), #tvSettingsHost:not(:empty), #tvDialogHost:not(:empty), #tvMenuHost:not(:empty)');
+    var on = !!doc.querySelector('#detailHost:not(:empty), #playerHost:not(:empty), #topicHost:not(:empty), #tvSettingsHost:not(:empty), #tvDialogHost:not(:empty), #tvEpgHost:not(:empty), #tvDiagHost:not(:empty), #tvMenuHost:not(:empty)');
     if (on === overlayOpen) return;
     overlayOpen = on;
     root.classList.toggle('overlay-open', on);
@@ -56,6 +56,10 @@
     if (sh && sh.children.length) return sh;
     var dg = doc.querySelector('#tvDialogHost');
     if (dg && dg.children.length) return dg;
+    var eh = doc.querySelector('#tvEpgHost');
+    if (eh && eh.children.length) return eh;
+    var diagH = doc.querySelector('#tvDiagHost');
+    if (diagH && diagH.children.length) return diagH;
     var mh = doc.querySelector('#tvMenuHost');
     if (mh && mh.children.length) return mh;
     var ph = doc.querySelector('#playerHost');
@@ -207,6 +211,11 @@
     }
     // 焦点落到频道卡片上时通知 TV 信号源模块，稍后自动起静音预览
     try { if (window.TvSource && window.TvSource.onFocus) window.TvSource.onFocus(el); } catch (e) {}
+    // 频道卡片上 OK 长按=收藏，其它控件保持短按即触发
+    try {
+      var b2 = bridge();
+      if (b2 && b2.setLongOkMode) b2.setLongOkMode(!!(el.closest && el.closest('.tv-channel')));
+    } catch (e) {}
   }
 
   function defaultFor(sc) {
@@ -214,6 +223,8 @@
     if (sc.id === 'playerHost') sels = ['#playerStatus .btn', '#video', '[data-act="player-back"]', 'button'];
     else if (sc.id === 'tvMenuHost') sels = ['.tv-channel.cur', '.tv-channel', '.tv-err-btns .btn.primary', '.tv-cats .chip', '.tv-menu-headbtns button', 'button'];
     else if (sc.id === 'tvDialogHost') sels = ['[data-act="tv-confirm-cancel"]', 'button'];
+    else if (sc.id === 'tvEpgHost') sels = ['[data-act="tv-epg-close"]', 'button'];
+    else if (sc.id === 'tvDiagHost') sels = ['[data-act="tv-diag-close"]', 'button'];
     else if (sc.id === 'detailHost') sels = ['[data-act="detail-play"]:not([disabled])', '[data-act="detail-retry"]', '.ep', '[data-act="detail-close"]', 'button'];
     else if (sc.id === 'topicHost') sels = ['.card', '[data-act="topic-close"]', 'button'];
     else if (sc.id === 'tvSettingsHost') sels = ['#tvSourceInput', '[data-act="tv-settings-save"]', '[data-act="tv-settings-resume"]', 'button'];
@@ -498,10 +509,14 @@
     setTimeout(function () { ensureFocus(); }, 60);
   };
 
-  window.__mujianRemote = function (act) {
+  window.__mujianRemote = function (act, arg) {
     resetRects();
-    // TV 观看态：上下换台 / 左右换片源 / 确定、菜单键调出菜单，由 TvSource 直接消费
-    try { if (window.TvSource && window.TvSource.remote && window.TvSource.remote(act)) return true; } catch (e) {}
+    // TV 观看态：上下换台 / 左右换片源 / 确定、菜单键调出菜单 / 数字键选台，由 TvSource 直接消费
+    try { if (window.TvSource && window.TvSource.remote && window.TvSource.remote(act, arg)) return true; } catch (e) {}
+    if (act === 'longok') {
+      try { if (window.TvSource && window.TvSource.longOk) window.TvSource.longOk(); } catch (e) {}
+      return true;
+    }
     switch (act) {
       case 'up': move('up'); break;
       case 'down': move('down'); break;

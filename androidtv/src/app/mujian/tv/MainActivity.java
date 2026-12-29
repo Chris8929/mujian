@@ -26,6 +26,8 @@ import android.webkit.WebViewClient;
 import android.view.inputmethod.InputMethodManager;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
@@ -43,9 +45,15 @@ import java.nio.charset.StandardCharsets;
  */
 public class MainActivity extends Activity {
     private static final String START_URL = "file:///android_asset/www/index.html";
-    private static final String TV_VERSION = "2.4.1";
+    private static final String TV_VERSION = "2.5.0";
+    private static final int REQ_PICK_FILE = 4242;
     private WebView web;
     private volatile boolean keyPassthrough = false; // true = 输入中，方向键交还 WebView / 输入法
+    private volatile boolean longOkMode = false;     // 焦点在 TV 频道卡片上时，OK 长按=收藏、短按=播放
+    private final Handler keyHandler = new Handler(Looper.getMainLooper());
+    private Runnable longOkRunnable = null;
+    private boolean longOkFired = false;
+    private String pendingPickId = "";
     private final Handler imeHandler = new Handler(Looper.getMainLooper());
     private boolean imeSeen = false;                 // 本轮编辑是否真正见到过输入法弹出
     private long imeWaitStart = 0L;
@@ -115,6 +123,8 @@ public class MainActivity extends Activity {
         // 编辑态期间退到后台（HOME 等）：收起输入法、解除直通，回来时 JS 会重置焦点，
         // 避免个别机型（实测电视盒子强制停止后）残留的软键盘继续吞掉遥控器按键
         resetImeState();
+        keyHandler.removeCallbacks(longOkRunnable);
+        longOkMode = false;
         super.onPause();
     }
 
@@ -150,6 +160,7 @@ public class MainActivity extends Activity {
     public boolean dispatchKeyEvent(KeyEvent e) {
         int kc = e.getKeyCode();
         String act = null;
+        String arg = null;
         switch (kc) {
             case KeyEvent.KEYCODE_DPAD_UP: act = "up"; break;
             case KeyEvent.KEYCODE_DPAD_DOWN: act = "down"; break;
@@ -167,10 +178,43 @@ public class MainActivity extends Activity {
             case KeyEvent.KEYCODE_HEADSETHOOK: act = "playpause"; break;
             default: break;
         }
-        if (act != null && web != null) {
+        if (kc >= KeyEvent.KEYCODE_0 && kc <= KeyEvent.KEYCODE_9) {
+            act = "digit"; arg = String.valueOf(kc - KeyEvent.KEYCODE_0);
+        } else if (kc >= KeyEvent.KEYCODE_NUMPAD_0 && kc <= KeyEvent.KEYCODE_NUMPAD_9) {
+            act = "digit"; arg = String.valueOf(kc - KeyEvent.KEYCODE_NUMPAD_0);
+        }
+        if (web == null) return super.dispatchKeyEvent(e);
+        if ("ok".equals(act)) {
             if (keyPassthrough) return super.dispatchKeyEvent(e);
             if (e.getAction() == KeyEvent.ACTION_DOWN) {
-                String js = "window.__mujianRemote&&window.__mujianRemote('" + act + "')";
+                if (longOkMode) {
+                    // 频道卡片：短按确定播放，长按 550ms 收藏 / 取消收藏
+                    longOkFired = false;
+                    keyHandler.removeCallbacks(longOkRunnable);
+                    longOkRunnable = new Runnable() {
+                        @Override public void run() {
+                            longOkFired = true;
+                            if (web != null) web.evaluateJavascript("window.__mujianRemote&&window.__mujianRemote('longok')", null);
+                        }
+                    };
+                    keyHandler.postDelayed(longOkRunnable, 550);
+                } else {
+                    web.evaluateJavascript("window.__mujianRemote&&window.__mujianRemote('ok')", null);
+                }
+            } else if (e.getAction() == KeyEvent.ACTION_UP) {
+                keyHandler.removeCallbacks(longOkRunnable);
+                if (longOkMode && !longOkFired) {
+                    web.evaluateJavascript("window.__mujianRemote&&window.__mujianRemote('ok')", null);
+                }
+            }
+            return true;
+        }
+        if (act != null) {
+            if (keyPassthrough) return super.dispatchKeyEvent(e);
+            if (e.getAction() == KeyEvent.ACTION_DOWN) {
+                String js = arg == null
+                    ? "window.__mujianRemote&&window.__mujianRemote('" + act + "')"
+                    : "window.__mujianRemote&&window.__mujianRemote('" + act + "','" + arg + "')";
                 web.evaluateJavascript(js, null);
             }
             return true;
@@ -188,6 +232,34 @@ public class MainActivity extends Activity {
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         hideSystemBars();
+    }
+
+    /** 选择本地文件（M3U 或备份 JSON），内容以 base64 回传页面 */
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQ_PICK_FILE || web == null) return;
+        String b64 = "";
+        if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+            try {
+                InputStream is = getContentResolver().openInputStream(data.getData());
+                if (is != null) {
+                    ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                    byte[] buf = new byte[16384];
+                    int n, total = 0;
+                    while ((n = is.read(buf)) > 0) {
+                        total += n;
+                        if (total > 2 * 1024 * 1024) break;
+                        bos.write(buf, 0, n);
+                    }
+                    is.close();
+                    if (total <= 2 * 1024 * 1024) b64 = Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP);
+                }
+            } catch (Throwable t) { b64 = ""; }
+        }
+        final String id = pendingPickId;
+        pendingPickId = "";
+        web.evaluateJavascript("window.__mujianFileResult&&window.__mujianFileResult('" + id + "','" + b64 + "')", null);
     }
 
     /** 返回键：输入中先退出输入；再让页面关闭播放器/详情/专题；都没有才退到后台 */
@@ -264,6 +336,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         imeHandler.removeCallbacks(imePoll);
+        keyHandler.removeCallbacks(longOkRunnable);
         if (web != null) {
             web.removeJavascriptInterface("AndroidBridge");
             web.destroy();
@@ -352,6 +425,91 @@ public class MainActivity extends Activity {
                     InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
                     if (imm != null) imm.showSoftInput(web, InputMethodManager.SHOW_FORCED);
                     startImeWatch();
+                }
+            });
+        }
+
+        /** 频道卡片长按 OK = 收藏（短按仍为播放；其它控件保持原样） */
+        @JavascriptInterface
+        public void setLongOkMode(boolean on) {
+            longOkMode = on;
+        }
+
+        /** 选择本地文件（M3U / 备份 JSON），内容以 base64 回传 window.__mujianFileResult(id,b64) */
+        @JavascriptInterface
+        public void pickFile(final String id) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    pendingPickId = id == null ? "file" : id.replaceAll("[^A-Za-z0-9_]", "");
+                    Intent it = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    it.addCategory(Intent.CATEGORY_OPENABLE);
+                    it.setType("*/*");
+                    try {
+                        startActivityForResult(it, REQ_PICK_FILE);
+                    } catch (Throwable t) {
+                        Intent it2 = new Intent(Intent.ACTION_GET_CONTENT);
+                        it2.setType("*/*");
+                        try {
+                            startActivityForResult(it2, REQ_PICK_FILE);
+                        } catch (Throwable t2) {
+                            if (web != null) web.evaluateJavascript(
+                                "window.__mujianFileResult&&window.__mujianFileResult('" + pendingPickId + "','')", null);
+                        }
+                    }
+                }
+            });
+        }
+
+        /** 备份设置到应用私有外部目录（无需存储权限） */
+        @JavascriptInterface
+        public void saveBackup(final String b64) {
+            File saved = null;
+            try {
+                File dir = getExternalFilesDir(null);
+                if (dir != null) {
+                    File f = new File(dir, "mujian-tv-backup.json");
+                    FileOutputStream os = new FileOutputStream(f);
+                    os.write(Base64.decode(b64 == null ? "" : b64, Base64.NO_WRAP));
+                    os.flush();
+                    os.close();
+                    saved = f;
+                }
+            } catch (Throwable t) { saved = null; }
+            final String path = saved == null ? "" : saved.getAbsolutePath();
+            final boolean ok = saved != null;
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (web != null) web.evaluateJavascript(
+                        "window.__mujianBackupResult&&window.__mujianBackupResult('save'," + (ok ? "1" : "0") + ",'" + path + "')", null);
+                }
+            });
+        }
+
+        /** 读取应用私有外部目录里的备份（base64 回传） */
+        @JavascriptInterface
+        public void loadBackup() {
+            String tmp = "";
+            try {
+                File dir = getExternalFilesDir(null);
+                File f = dir == null ? null : new File(dir, "mujian-tv-backup.json");
+                if (f != null && f.exists()) {
+                    ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                    InputStream is = new java.io.FileInputStream(f);
+                    byte[] buf = new byte[16384];
+                    int n;
+                    while ((n = is.read(buf)) > 0) bos.write(buf, 0, n);
+                    is.close();
+                    tmp = Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP);
+                }
+            } catch (Throwable t) { tmp = ""; }
+            final String b64 = tmp;
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (web != null) web.evaluateJavascript(
+                        "window.__mujianBackupResult&&window.__mujianBackupResult('load','" + b64 + "','')", null);
                 }
             });
         }
