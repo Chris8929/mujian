@@ -9,15 +9,22 @@
 
   var UA = navigator.userAgent || '';
   var IS_TV = /MujianTV/.test(UA);
-  // 安卓手机版精简：只留「首页 / 我的」，去掉筛选页、搜索页及入口（TV 版与桌面端不受影响）
+  // 安卓手机版精简：只留「首页 / 我的」两栏，去掉筛选页、下方搜索页及入口；
+  // 顶栏搜索框保留，点开弹出下拉历史记录（TV 版与桌面端不受影响）
   var AND_LITE = !!(window.Api && Api.platform === 'android') && !IS_TV;
   (function applyAndroidLite() {
     if (!AND_LITE) return;
     document.documentElement.classList.add('and-lite');
-    var sb = document.querySelector('.searchbox');
-    if (sb && sb.parentNode) sb.parentNode.removeChild(sb);
     var rm = document.querySelectorAll('#nav [data-s="filter"], #nav [data-s="search"], #tabbar [data-s="filter"], #tabbar [data-s="search"]');
     for (var i = 0; i < rm.length; i++) if (rm[i].parentNode) rm[i].parentNode.removeChild(rm[i]);
+    // 顶栏搜索框下拉容器
+    var sb = document.querySelector('.searchbox');
+    if (sb && !document.getElementById('searchDrop')) {
+      var dd = document.createElement('div');
+      dd.id = 'searchDrop';
+      dd.className = 'search-drop hidden';
+      sb.appendChild(dd);
+    }
   })();
 
   function esc(s) {
@@ -112,8 +119,11 @@
 
   // ---------- 顶栏 / 导航 ----------
   function setNav() {
+    // 安卓精简版：搜索结果页不在底栏里，高亮来源页面（默认首页）
+    var cur = S.section;
+    if (AND_LITE && cur === 'search') cur = S._searchFrom || 'home';
     Array.prototype.forEach.call(document.querySelectorAll('#nav button, #tabbar button'), function (b) {
-      b.classList.toggle('on', b.dataset.s === S.section);
+      b.classList.toggle('on', b.dataset.s === cur);
     });
   }
 
@@ -378,11 +388,47 @@
   function submitSearch(raw) {
     var kw = String(raw || '').trim();
     if (!kw) return;
+    if (S.section !== 'search') S._searchFrom = S.section;
     S.section = 'search';
     S.search.field = kw; S.search.keyword = kw; S.search.searched = true;
     addSearchHistory(kw);
+    closeSearchDrop();
+    if (AND_LITE) { var ti = $('#topSearch'); if (ti) { ti.value = kw; ti.blur(); } }
     setNav();
     fetchSearch(true);
+  }
+  // 安卓精简版：顶栏搜索框下拉（历史记录；输入时按关键字过滤）
+  var dropOpen = false;
+  function renderSearchDrop() {
+    var box = document.getElementById('searchDrop');
+    if (!box) return;
+    var inp = $('#topSearch');
+    var q = String((inp && inp.value) || '').trim().toLowerCase();
+    var all = S.searchHistory || [];
+    var list = all.filter(function (k) { return !q || String(k).toLowerCase().indexOf(q) >= 0; });
+    var h = '<div class="sd-head"><span>搜索历史</span>' + (all.length ? '<button data-act="sd-clear">清空</button>' : '') + '</div>';
+    if (list.length) {
+      h += '<div class="sd-list">' + list.map(function (k) {
+        return '<button class="sd-item" data-act="sd-pick" data-k="' + attr(k) + '"><span class="sd-ico">⌕</span><span class="sd-k">' + esc(k) + '</span></button>';
+      }).join('') + '</div>';
+    } else {
+      h += '<div class="sd-empty">' + (all.length ? '没有匹配的历史记录' : '暂无搜索历史') + '</div>';
+    }
+    box.innerHTML = h;
+  }
+  function openSearchDrop() {
+    var box = document.getElementById('searchDrop');
+    if (!box) return;
+    dropOpen = true;
+    renderSearchDrop();
+    box.classList.remove('hidden');
+  }
+  function closeSearchDrop() {
+    var box = document.getElementById('searchDrop');
+    if (!box || !dropOpen) return false;
+    dropOpen = false;
+    box.classList.add('hidden');
+    return true;
   }
   function fetchSearch(reset) {
     var s = S.search;
@@ -402,10 +448,16 @@
   }
   function renderSearch() {
     var s = S.search;
-    var h = '<div class="page-title">搜索</div>';
-    h += '<div class="search-big"><input id="searchInput" type="search" placeholder="搜索电影、电视剧、综艺、动漫" value="' + attr(s.field) + '" autocomplete="off">' +
-      '<button class="btn primary" data-act="do-search">搜索</button></div>';
-    if (!s.searched) {
+    var h = '';
+    if (AND_LITE) {
+      // 安卓精简版：不再有独立的搜索页输入区，只展示搜索结果，返回来源页面
+      h += '<div class="page-title sd-res-title"><button class="chip sd-back" data-act="search-back">‹ 返回</button>搜索「' + esc(s.keyword) + '」</div>';
+    } else {
+      h += '<div class="page-title">搜索</div>';
+      h += '<div class="search-big"><input id="searchInput" type="search" placeholder="搜索电影、电视剧、综艺、动漫" value="' + attr(s.field) + '" autocomplete="off">' +
+        '<button class="btn primary" data-act="do-search">搜索</button></div>';
+    }
+    if (!AND_LITE && !s.searched) {
       if (S.searchHistory.length) {
         h += '<div class="kw-block"><h4>搜索历史 <button data-act="clear-sh">清空</button></h4><div class="chips">' +
           S.searchHistory.map(function (k) { return '<button class="chip" data-act="kw" data-k="' + attr(k) + '">' + esc(k) + '</button>'; }).join('') + '</div></div>';
@@ -878,7 +930,7 @@
   }
 
   // ---------- 路由与渲染 ----------
-  var APP_VERSION = '2.1.2';
+  var APP_VERSION = '2.1.3';
   try { if (window.mujianElectron && window.mujianElectron.version) APP_VERSION = window.mujianElectron.version; } catch (e) {}
   try { var _tv = /MujianTV\/([0-9.]+)/.exec(navigator.userAgent || ''); if (_tv) APP_VERSION = _tv[1]; } catch (e) {}
 
@@ -917,8 +969,11 @@
       case 'tv': html = window.TvSource ? window.TvSource.render() : ''; break;
     }
     // 四个栏目各自持有持久 DOM：切页只切显示，已渲染过的页面不重建、海报不重载
-    for (var i = 0; i < SEC_ORDER.length; i++) {
-      var sec = SEC_ORDER[i], pane = secPanes[sec];
+    // 安卓精简版的搜索结果页不在 SEC_ORDER 里，按需临时追加
+    var order = SEC_ORDER.slice();
+    if (order.indexOf(S.section) < 0) order.push(S.section);
+    for (var i = 0; i < order.length; i++) {
+      var sec = order[i], pane = secPanes[sec];
       if (!pane) {
         pane = document.createElement('div');
         pane.className = 'sec-pane';
@@ -1115,6 +1170,13 @@
         submitSearch(inp ? inp.value : S.search.field); break;
       }
       case 'kw': submitSearch(t.dataset.k); break;
+      case 'sd-pick': submitSearch(t.dataset.k); break;
+      case 'sd-clear': S.searchHistory = []; save(KEY.searchHistory, []); renderSearchDrop(); break;
+      case 'search-back': {
+        var from = S._searchFrom;
+        go(from === 'mine' || from === 'home' ? from : 'home');
+        break;
+      }
       case 'hotchannel': S.selectedChannel = parseInt(id, 10) || 0; S.section = 'home'; setNav(); if (S.selectedChannel) loadChannel(S.selectedChannel, true); else render(); break;
       case 'clear-sh': S.searchHistory = []; save(KEY.searchHistory, []); render(); break;
       case 'retry-search': fetchSearch(true); break;
@@ -1182,11 +1244,27 @@
 
   // 回车搜索（顶栏）
   var ts = $('#topSearch');
-  if (ts) ts.addEventListener('keydown', function (e) { if (e.key === 'Enter') submitSearch(ts.value); });
+  if (ts) {
+    ts.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submitSearch(ts.value); } });
+    if (AND_LITE) {
+      // 点输入框/聚焦即弹出历史记录下拉；输入时实时过滤
+      ts.addEventListener('focus', function () { openSearchDrop(); });
+      ts.addEventListener('click', function () { openSearchDrop(); });
+      ts.addEventListener('input', function () { if (!dropOpen) openSearchDrop(); else renderSearchDrop(); });
+      // 点搜索框以外区域收起下拉（下拉内部按钮点击后重绘会使 e.target 脱离文档，忽略之）
+      document.addEventListener('click', function (e) {
+        if (!dropOpen) return;
+        if (!document.contains(e.target)) return;
+        if (e.target.closest && e.target.closest('.searchbox')) return;
+        closeSearchDrop();
+      });
+    }
+  }
 
   // Esc 关闭浮层
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
+    if (closeSearchDrop()) return;
     if (window.TvSource && window.TvSource.escape && window.TvSource.escape()) return;
     if (S.player) { closePlayer(); renderDetailHost(); }
     else if (S.topic) { S.topic = null; renderTopicHost(); }
@@ -1197,14 +1275,24 @@
   window.M = {
     go: go,
     back: function () {
+      if (closeSearchDrop()) return true;
       if (window.TvSource && window.TvSource.escape && window.TvSource.escape()) return true;
       if (S.player) { closePlayer(); renderDetailHost(); return true; }
       if (S.topic) { S.topic = null; renderTopicHost(); return true; }
       if (S.detail.vodId) { closeDetail(); return true; }
+      // 安卓精简版：搜索结果页返回到来源页面（首页 / 我的）
+      if (AND_LITE && S.section === 'search') {
+        go(S._searchFrom === 'mine' ? 'mine' : 'home');
+        return true;
+      }
       return false;
     },
     retryBoot: function () { boot(); },
-    searchTop: function () { var i = $('#topSearch'); submitSearch(i ? i.value : ''); },
+    searchTop: function () {
+      var i = $('#topSearch');
+      if (AND_LITE && !(i && i.value.trim())) { if (i) i.focus(); openSearchDrop(); return; }
+      submitSearch(i ? i.value : '');
+    },
     toast: toast,
     bridgeLoader: AndroidBridgeLoader,
     state: S
