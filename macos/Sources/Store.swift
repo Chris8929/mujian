@@ -53,7 +53,18 @@ final class AppState: ObservableObject {
 
     // 浮层
     @Published var detailVod: Vod?
-    @Published var player: PlaySession?
+    @Published var player: PlaySession? {
+        didSet {
+            if player == nil {
+                if playerMini { playerMini = false }
+                miniOrigin = nil
+            }
+        }
+    }
+    /// 小窗版：false = 全屏播放，true = 右下角浮动小窗（同一个播放器实例不断播）
+    @Published var playerMini = false
+    /// 小窗版：小窗左上角在窗口内的坐标；nil 表示默认右下角
+    @Published var miniOrigin: CGPoint? = nil
     @Published var topicSheet: Topic?
     @Published var toast: String?
 
@@ -76,7 +87,7 @@ final class AppState: ObservableObject {
 
     /// 2.1.0 更名「幕间」：把旧前缀的本地数据（历史/收藏/搜索历史）迁到新键，只迁一次
     static func migrateLegacyDefaults() {
-        let ud = UserDefaults.standard
+        let ud = AppInfo.defaults
         for (old, new) in [("yqk2.history", "mujian.history"),
                            ("yqk2.favorites", "mujian.favorites"),
                            ("yqk2.searchHistory", "mujian.searchHistory"),
@@ -173,6 +184,7 @@ final class AppState: ObservableObject {
             detailVod = Vod(vodId: id, vodName: "加载中…", coverImg: nil)
         }
         if let v = env["MUJIAN_PLAY"], let id = Int(v) {
+            if env["MUJIAN_MINI"] == "1" { playerMini = true }
             Task {
                 guard let d = try? await Api.shared.vodDetail(vodId: id) else { return }
                 let lines = d.playerList ?? []
@@ -201,6 +213,9 @@ final class AppState: ObservableObject {
     func startPlay(vod: Vod, lines: [PlayerLine], lineIndex: Int, epIndex: Int) {
         guard lines.indices.contains(lineIndex) else { return }
         addHistory(vod)
+        // 开始播放即收起详情，避免全屏「返回」后还要再关一次详情弹层
+        detailVod = nil
+        // playerMini 保持当前值：全屏点的播放仍全屏；小窗里点另一部影片仍在小窗里续播
         player = PlaySession(vod: vod, lines: lines, lineIndex: lineIndex, epIndex: epIndex)
     }
 
@@ -208,17 +223,18 @@ final class AppState: ObservableObject {
 
     private func loadLocal() {
         let dec = JSONDecoder()
-        if let d = UserDefaults.standard.data(forKey: historyKey), let v = try? dec.decode([Vod].self, from: d) { history = v }
-        if let d = UserDefaults.standard.data(forKey: favoritesKey), let v = try? dec.decode([Vod].self, from: d) { favorites = v }
-        searchHistory = UserDefaults.standard.stringArray(forKey: searchHistoryKey) ?? []
+        let ud = AppInfo.defaults
+        if let d = ud.data(forKey: historyKey), let v = try? dec.decode([Vod].self, from: d) { history = v }
+        if let d = ud.data(forKey: favoritesKey), let v = try? dec.decode([Vod].self, from: d) { favorites = v }
+        searchHistory = ud.stringArray(forKey: searchHistoryKey) ?? []
     }
 
     private func saveHistory() {
-        if let d = try? JSONEncoder().encode(history) { UserDefaults.standard.set(d, forKey: historyKey) }
+        if let d = try? JSONEncoder().encode(history) { AppInfo.defaults.set(d, forKey: historyKey) }
     }
 
     private func saveFavorites() {
-        if let d = try? JSONEncoder().encode(favorites) { UserDefaults.standard.set(d, forKey: favoritesKey) }
+        if let d = try? JSONEncoder().encode(favorites) { AppInfo.defaults.set(d, forKey: favoritesKey) }
     }
 
     func addHistory(_ vod: Vod) {
@@ -264,17 +280,17 @@ final class AppState: ObservableObject {
         searchHistory.removeAll { $0 == k }
         searchHistory.insert(k, at: 0)
         if searchHistory.count > 16 { searchHistory = Array(searchHistory.prefix(16)) }
-        UserDefaults.standard.set(searchHistory, forKey: searchHistoryKey)
+        AppInfo.defaults.set(searchHistory, forKey: searchHistoryKey)
     }
 
     func removeSearchHistory(_ kw: String) {
         searchHistory.removeAll { $0 == kw }
-        UserDefaults.standard.set(searchHistory, forKey: searchHistoryKey)
+        AppInfo.defaults.set(searchHistory, forKey: searchHistoryKey)
     }
 
     func clearSearchHistory() {
         searchHistory.removeAll()
-        UserDefaults.standard.set(searchHistory, forKey: searchHistoryKey)
+        AppInfo.defaults.set(searchHistory, forKey: searchHistoryKey)
     }
 
     // MARK: 轻提示

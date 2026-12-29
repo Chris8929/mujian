@@ -18,7 +18,17 @@ struct ContentView: View {
                 HStack(spacing: 0) {
                     SidebarView()
                     Rectangle().fill(Theme.stroke).frame(width: 1)
-                    mainArea
+                    if AppInfo.isSidebar, let session = app.player {
+                        // 侧栏版：左侧固定播放画面，右侧「边看边找」面板，同屏一直可见
+                        PlayerView(session: session)
+                            .id(session.id)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        Rectangle().fill(Theme.stroke).frame(width: 1)
+                        BrowseSidebarView()
+                            .frame(width: 372)
+                    } else {
+                        mainArea
+                    }
                 }
             }
 
@@ -32,8 +42,10 @@ struct ContentView: View {
                     .transition(.opacity)
             }
 
-            if let session = app.player {
+            // 小窗版：播放浮层（全屏或右下角小窗）；侧栏版已嵌在左侧主区域里
+            if !AppInfo.isSidebar, let session = app.player {
                 PlayerView(session: session)
+                    .id(session.id)
                     .transition(.opacity)
             }
 
@@ -86,16 +98,25 @@ struct SidebarView: View {
 
             ForEach(AppSection.allCases) { s in
                 SidebarButton(section: s, selected: app.section == s) {
+                    // 侧栏版播放中切栏目 = 结束播放并回到该栏目
+                    if AppInfo.isSidebar, app.player != nil { app.player = nil }
                     app.section = s
                 }
             }
 
             Spacer()
 
-            Text("v\(AppInfo.version)")
-                .font(.system(size: 10.5, weight: .medium, design: .rounded))
-                .foregroundStyle(Theme.textTertiary)
-                .padding(.bottom, 16)
+            VStack(spacing: 2) {
+                if AppInfo.isSidebar {
+                    Text("侧栏版")
+                        .font(.system(size: 9.5, weight: .semibold))
+                        .foregroundStyle(Theme.accent)
+                }
+                Text("v\(AppInfo.version)")
+                    .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                    .foregroundStyle(Theme.textTertiary)
+            }
+            .padding(.bottom, 16)
         }
         .frame(width: 86)
         .frame(maxHeight: .infinity)

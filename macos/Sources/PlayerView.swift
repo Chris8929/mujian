@@ -221,16 +221,18 @@ enum HlsPicker {
 
 struct PlayerSurface: NSViewRepresentable {
     let player: AVPlayer
+    var controls: AVPlayerViewControlsStyle = .floating
     func makeNSView(context: Context) -> AVPlayerView {
         let v = AVPlayerView()
         v.player = player
-        v.controlsStyle = .floating
+        v.controlsStyle = controls
         v.videoGravity = .resizeAspect
         v.showsFullScreenToggleButton = true
         return v
     }
     func updateNSView(_ v: AVPlayerView, context: Context) {
         if v.player !== player { v.player = player }
+        if v.controlsStyle != controls { v.controlsStyle = controls }
     }
 }
 
@@ -241,6 +243,7 @@ struct PlayerView: View {
     @EnvironmentObject var app: AppState
     @StateObject private var model: PlayerModel
     @State private var showPanel = true
+    @State private var dragBase: CGPoint? = nil
 
     init(session: PlaySession) {
         self.session = session
@@ -248,41 +251,217 @@ struct PlayerView: View {
     }
 
     var body: some View {
-        ZStack {
-            Color.black.ignoresSafeArea()
-            VStack(spacing: 0) {
-                topBar
-                ZStack {
-                    PlayerSurface(player: model.player)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    if model.resolving {
-                        overlayBox {
-                            ProgressView().controlSize(.small).tint(.white)
-                            Text("正在解析播放地址…").font(.system(size: 13)).foregroundStyle(.white.opacity(0.85))
-                        }
-                    } else if let err = model.error {
-                        overlayBox {
-                            Image(systemName: "exclamationmark.triangle")
-                                .font(.system(size: 26, weight: .light))
-                                .foregroundStyle(Theme.accent)
-                            Text(err)
-                                .font(.system(size: 13))
-                                .foregroundStyle(.white.opacity(0.85))
-                                .multilineTextAlignment(.center)
-                                .frame(maxWidth: 380)
-                            HStack(spacing: 10) {
-                                Button("重试") { model.retry() }.buttonStyle(PrimaryButtonStyle(height: 34, horizontal: 20))
-                                Button("换条线路") { switchToNextLine() }.buttonStyle(GhostButtonStyle(height: 34, horizontal: 16))
-                            }
-                        }
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                if showPanel { bottomPanel }
+        Group {
+            if AppInfo.isSidebar {
+                dockedLayout
+            } else if app.playerMini {
+                miniLayout
+            } else {
+                fullLayout
             }
         }
         .onAppear { model.start() }
         .onDisappear { model.stop() }
+    }
+
+    // MARK: 全屏 / 停靠（侧栏版）
+
+    private var fullLayout: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            playerColumn
+        }
+    }
+
+    private var dockedLayout: some View {
+        ZStack {
+            Color.black
+            playerColumn
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var playerColumn: some View {
+        VStack(spacing: 0) {
+            topBar
+            videoSurface
+            if showPanel { bottomPanel }
+        }
+    }
+
+    private var videoSurface: some View {
+        ZStack {
+            PlayerSurface(player: model.player)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            if model.resolving {
+                overlayBox {
+                    ProgressView().controlSize(.small).tint(.white)
+                    Text("正在解析播放地址…").font(.system(size: 13)).foregroundStyle(.white.opacity(0.85))
+                }
+            } else if let err = model.error {
+                overlayBox {
+                    Image(systemName: "exclamationmark.triangle")
+                        .font(.system(size: 26, weight: .light))
+                        .foregroundStyle(Theme.accent)
+                    Text(err)
+                        .font(.system(size: 13))
+                        .foregroundStyle(.white.opacity(0.85))
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: 380)
+                    HStack(spacing: 10) {
+                        Button("重试") { model.retry() }.buttonStyle(PrimaryButtonStyle(height: 34, horizontal: 20))
+                        Button("换条线路") { switchToNextLine() }.buttonStyle(GhostButtonStyle(height: 34, horizontal: 16))
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    // MARK: 小窗（小窗版）
+
+    private func miniSize(in bound: CGSize) -> CGSize {
+        let w = min(max(bound.width * 0.34, 320), 460)
+        return CGSize(width: w, height: w * 9.0 / 16.0 + 34)
+    }
+
+    private func clampedMiniOrigin(_ p: CGPoint, in bound: CGSize, size: CGSize) -> CGPoint {
+        let m: CGFloat = 10
+        let maxX = max(m, bound.width - size.width - m)
+        let maxY = max(m, bound.height - size.height - m)
+        return CGPoint(x: min(max(p.x, m), maxX), y: min(max(p.y, m), maxY))
+    }
+
+    private func defaultMiniOrigin(in bound: CGSize, size: CGSize) -> CGPoint {
+        CGPoint(x: bound.width - size.width - 24, y: bound.height - size.height - 24)
+    }
+
+    private var miniLayout: some View {
+        GeometryReader { geo in
+            let size = miniSize(in: geo.size)
+            let origin = clampedMiniOrigin(app.miniOrigin ?? defaultMiniOrigin(in: geo.size, size: size),
+                                           in: geo.size, size: size)
+            miniCard(width: size.width)
+                .frame(width: size.width, height: size.height)
+                .offset(x: origin.x, y: origin.y)
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 5)
+                        .onChanged { value in
+                            let base = dragBase ?? origin
+                            if dragBase == nil { dragBase = origin }
+                            app.miniOrigin = clampedMiniOrigin(
+                                CGPoint(x: base.x + value.translation.width, y: base.y + value.translation.height),
+                                in: geo.size, size: size)
+                        }
+                        .onEnded { _ in dragBase = nil }
+                )
+                .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+        }
+    }
+
+    private func miniCard(width: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            ZStack {
+                // 小窗不用 AVPlayerView 原生悬浮控制条（在小尺寸下会占掉近半画面），改用下方紧凑控制条
+                PlayerSurface(player: model.player, controls: .none)
+                    .frame(width: width, height: width * 9.0 / 16.0)
+                if model.resolving {
+                    Color.black.opacity(0.4)
+                    HStack(spacing: 6) {
+                        ProgressView().controlSize(.mini).tint(.white)
+                        Text("解析中…").font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.88))
+                    }
+                } else if let err = model.error {
+                    Color.black.opacity(0.6)
+                    VStack(spacing: 6) {
+                        Text(err)
+                            .font(.system(size: 11))
+                            .foregroundStyle(.white.opacity(0.88))
+                            .lineLimit(2)
+                            .multilineTextAlignment(.center)
+                        Button("重试") { model.retry() }
+                            .buttonStyle(PrimaryButtonStyle(height: 26, horizontal: 14))
+                    }
+                    .padding(.horizontal, 16)
+                } else {
+                    // 点击画面切换播放 / 暂停，不弹出大控制条
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onTapGesture { togglePlayPause() }
+                        .help(model.playing ? "点击暂停" : "点击播放")
+                }
+            }
+            .frame(width: width, height: width * 9.0 / 16.0)
+            .clipped()
+            miniControlBar
+        }
+        .frame(width: width)
+        .background(Theme.bgSoft)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Theme.strokeHi, lineWidth: 1))
+        .shadow(color: .black.opacity(0.55), radius: 22, y: 10)
+    }
+
+    private func togglePlayPause() {
+        if model.player.rate == 0 { model.player.play() } else { model.player.pause() }
+    }
+
+    private var miniControlBar: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "line.3.horizontal")
+                .font(.system(size: 9.5, weight: .semibold))
+                .foregroundStyle(Theme.textTertiary)
+            Button {
+                togglePlayPause()
+            } label: {
+                Image(systemName: model.playing ? "pause.fill" : "play.fill")
+                    .font(.system(size: 10.5, weight: .bold))
+                    .foregroundStyle(Theme.textPrimary)
+                    .frame(width: 22, height: 22)
+                    .background(Circle().fill(Theme.surface))
+                    .overlay(Circle().stroke(Theme.stroke, lineWidth: 1))
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .help(model.playing ? "暂停" : "播放")
+            Text(session.vod.vodName)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Theme.textPrimary)
+                .lineLimit(1)
+            Spacer(minLength: 4)
+            if model.waiting && !model.resolving && model.error == nil {
+                ProgressView().controlSize(.mini)
+            }
+            Button {
+                withAnimation(.easeInOut(duration: 0.16)) { app.playerMini = false }
+            } label: {
+                Image(systemName: "pip.exit")
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(Theme.textPrimary)
+                    .frame(width: 24, height: 24)
+                    .background(Circle().fill(Theme.surface))
+                    .overlay(Circle().stroke(Theme.stroke, lineWidth: 1))
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .help("放大回全屏")
+            Button {
+                app.player = nil
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 10.5, weight: .bold))
+                    .foregroundStyle(Theme.textPrimary)
+                    .frame(width: 24, height: 24)
+                    .background(Circle().fill(Theme.surface))
+                    .overlay(Circle().stroke(Theme.stroke, lineWidth: 1))
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .help("关闭播放")
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 34)
+        .background(Theme.bgSoft)
     }
 
     private func switchToNextLine() {
@@ -315,6 +494,25 @@ struct PlayerView: View {
             Spacer()
             if model.waiting && !model.resolving && model.error == nil {
                 ProgressView().controlSize(.small)
+            }
+            if AppInfo.isSidebar {
+                HStack(spacing: 5) {
+                    Image(systemName: "sidebar.right").font(.system(size: 11, weight: .semibold))
+                    Text("右侧可边看边找")
+                }
+                .font(.system(size: 11.5))
+                .foregroundStyle(Theme.textTertiary)
+            } else {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.16)) { app.playerMini = true }
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "pip.enter")
+                        Text("小窗")
+                    }
+                }
+                .buttonStyle(GhostButtonStyle(height: 30, horizontal: 12))
+                .help("缩成小窗，边播边逛其他影片")
             }
             Button {
                 withAnimation(.easeInOut(duration: 0.16)) { showPanel.toggle() }

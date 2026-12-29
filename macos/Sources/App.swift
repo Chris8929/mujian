@@ -6,7 +6,7 @@ struct MuJianApp: App {
     @StateObject private var app = AppState()
 
     var body: some Scene {
-        WindowGroup("幕间") {
+        WindowGroup(AppInfo.displayName) {
             ContentView()
                 .environmentObject(app)
         }

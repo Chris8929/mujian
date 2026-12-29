@@ -84,7 +84,7 @@ struct MineView: View {
                     .tracking(2)
                     .foregroundStyle(Theme.textPrimary)
                 HStack(spacing: 8) {
-                    Pill(text: "macOS 原生版", color: Theme.accent)
+                    Pill(text: AppInfo.isSidebar ? "macOS 侧栏版" : "macOS 原生版", color: Theme.accent)
                     Pill(text: "v\(AppInfo.version)", color: Theme.mint)
                     Text("无广告 · 免登录 · 记录仅存本机")
                         .font(.system(size: 12))
@@ -100,6 +100,17 @@ struct MineView: View {
 }
 
 enum AppInfo {
-    static let version: String = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.1.1"
-    static let build: String = (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "5"
+    static let version: String = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.6.0"
+    static let build: String = (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "6"
+
+    /// 发行变体：mini = 幕间（小窗版），sidebar = 幕间·侧栏版（播放/找片左右分栏）
+    enum Variant: String { case mini, sidebar }
+    static let variant: Variant = {
+        let raw = (Bundle.main.infoDictionary?["MujianVariant"] as? String) ?? "mini"
+        return raw == "sidebar" ? .sidebar : .mini
+    }()
+    static var isSidebar: Bool { variant == .sidebar }
+    static let displayName: String = (Bundle.main.infoDictionary?["CFBundleDisplayName"] as? String) ?? "幕间"
+    /// 侧栏版与主版本共用同一份本地记录（历史/收藏/搜索历史）
+    static let defaults: UserDefaults = isSidebar ? (UserDefaults(suiteName: "app.mujian.mac") ?? .standard) : .standard
 }
