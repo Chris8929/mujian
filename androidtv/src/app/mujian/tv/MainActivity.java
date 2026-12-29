@@ -188,7 +188,7 @@ public class MainActivity extends Activity {
             if (keyPassthrough) return super.dispatchKeyEvent(e);
             if (e.getAction() == KeyEvent.ACTION_DOWN) {
                 if (longOkMode) {
-                    // 频道卡片：短按确定播放，长按 550ms 收藏 / 取消收藏
+                    // 频道卡片：短按确定播放，长按 380ms 收藏 / 取消收藏（适配不同遥控器长按阈值）
                     longOkFired = false;
                     keyHandler.removeCallbacks(longOkRunnable);
                     longOkRunnable = new Runnable() {
@@ -197,7 +197,7 @@ public class MainActivity extends Activity {
                             if (web != null) web.evaluateJavascript("window.__mujianRemote&&window.__mujianRemote('longok')", null);
                         }
                     };
-                    keyHandler.postDelayed(longOkRunnable, 550);
+                    keyHandler.postDelayed(longOkRunnable, 380);
                 } else {
                     web.evaluateJavascript("window.__mujianRemote&&window.__mujianRemote('ok')", null);
                 }
