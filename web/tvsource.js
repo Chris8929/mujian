@@ -1424,7 +1424,7 @@
       case 'tv-search-close':
         S.searchOpen = false; S.query = '';
         renderMenu();
-        focusSel('.tv-cats .chip');
+        focusSel('[data-act="tv-search"]');
         break;
       case 'tv-epg': openEpg(); break;
       case 'tv-epg-close':
@@ -1555,12 +1555,13 @@
     }
   }
   function handleEscape() {
+    // 返回键按弹层层级从高到低逐层关闭（诊断可从设置里打开，必须先关诊断再关设置）
+    if (isDiagOpen()) { closeDiag(); return true; }
     if (S.dialog) { closeDialog(); return true; }
     if (isSettingsOpen()) { closeSettings(); return true; }
-    if (isDiagOpen()) { closeDiag(); return true; }
     if (isEpgOpen()) { closeEpg(); return true; }
     if (S.menuOpen) {
-      if (S.searchOpen) { S.searchOpen = false; S.query = ''; renderMenu(); focusSel('.tv-cats .chip'); return true; }
+      if (S.searchOpen) { S.searchOpen = false; S.query = ''; renderMenu(); focusSel('[data-act="tv-search"]'); return true; }
       if (S.player) { closeMenu(true); return true; }
       openDialog(); return true;
     }

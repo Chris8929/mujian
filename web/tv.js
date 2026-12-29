@@ -16,6 +16,10 @@
   var lastKey = '';          // 当前焦点的语义键（重绘后靠它把焦点还原到同一个控件上）
   var editing = null;        // 正在编辑的输入框（只有按确定键进入编辑后，才把方向键交给输入法）
   var lastBodyEl = null;     // 全屏页（浏览态）最后一次聚焦的元素，弹层关闭后回到这里
+  // TV 各弹层宿主内最后聚焦的控件：关掉「设置 / 节目单 / 诊断 / 返回确认」后把焦点还回打开它的那个按钮
+  // （例如从频道菜单顶栏点进「设置」，返回时回到「设置」按钮，而不是跳回正在预览/播放的频道卡片）
+  var focusMem = {};
+  var OVERLAYSEL = '#tvDiagHost, #tvDialogHost, #tvSettingsHost, #tvEpgHost, #tvMenuHost';
   var booted = false;
   var overlayOpen = false;   // 弹层打开时锁定背景页面滚动，避免遥控移动焦点把底层页面一起带走
   // 单次按键内复用几何读数，避免同一帧对上百个节点反复 getBoundingClientRect 触发强制重排
@@ -52,14 +56,16 @@
 
   function scope() {
     syncOverlayLock();
-    var sh = doc.querySelector('#tvSettingsHost');
-    if (sh && sh.children.length) return sh;
-    var dg = doc.querySelector('#tvDialogHost');
-    if (dg && dg.children.length) return dg;
-    var eh = doc.querySelector('#tvEpgHost');
-    if (eh && eh.children.length) return eh;
+    // 按弹层层级从高到低取当前生效的作用域：诊断(120) > 返回确认(110) > 设置(100) > 节目单(95) > 频道菜单(90)
+    // （诊断可以从设置里打开，两者同时在 DOM 里时以覆盖在上面的诊断为准）
     var diagH = doc.querySelector('#tvDiagHost');
     if (diagH && diagH.children.length) return diagH;
+    var dg = doc.querySelector('#tvDialogHost');
+    if (dg && dg.children.length) return dg;
+    var sh = doc.querySelector('#tvSettingsHost');
+    if (sh && sh.children.length) return sh;
+    var eh = doc.querySelector('#tvEpgHost');
+    if (eh && eh.children.length) return eh;
     var mh = doc.querySelector('#tvMenuHost');
     if (mh && mh.children.length) return mh;
     var ph = doc.querySelector('#playerHost');
@@ -186,6 +192,9 @@
     cur = el;
     lastKey = keyOf(el);
     el.classList.add('tv-focus');
+    // 记住每个 TV 弹层里最后聚焦的控件（元素 + 语义键），供弹层关闭后还原焦点
+    var ov = el.closest ? el.closest(OVERLAYSEL) : null;
+    if (ov && ov.id) focusMem[ov.id] = { el: el, key: lastKey };
     // 仅「进入编辑态」的输入框才放行按键；方向键路过输入框时仍由遥控导航接管
     if (el !== editing) setPassthrough(false);
     if (sideDy) (sheet || side).scrollTop += sideDy;
@@ -242,13 +251,38 @@
     return list.length ? list[0] : null;
   }
 
+  // 已关闭（清空）的弹层不再保留焦点记忆，避免下次打开同一弹层时被旧记录带偏
+  function pruneFocusMem() {
+    for (var id in focusMem) {
+      if (!focusMem.hasOwnProperty(id)) continue;
+      var h = doc.getElementById(id);
+      if (!h || !h.children.length) delete focusMem[id];
+    }
+  }
+
+  // 弹层关闭后：优先回到打开该弹层的那个控件（同一元素仍在就用元素本身，重绘过则按语义键找回）
+  function focusBackFor(sc) {
+    var id = sc && sc.id;
+    if (!id || !focusMem.hasOwnProperty(id)) return null;
+    var m = focusMem[id];
+    if (!m) return null;
+    if (m.el && doc.contains(m.el) && m.el !== cur && enabled(m.el) && sc.contains(m.el)) return m.el;
+    var byKey = m.key ? findByKey(m.key) : null;
+    return (byKey && byKey !== cur && enabled(byKey) && sc.contains(byKey)) ? byKey : null;
+  }
+
   function ensureFocus() {
     resetRects();
-    if (cur && doc.contains(cur) && enabled(cur) && scope().contains(cur)) return true;
+    var sc = scope();
+    if (cur && doc.contains(cur) && enabled(cur) && sc.contains(cur)) return true;
+    pruneFocusMem();
     // 视图重绘（如筛选选中一个标签、频道切换）后：优先回到同一个语义控件上
     var same = findByKey(lastKey);
-    if (same && enabled(same) && scope().contains(same)) { focusEl(same); return true; }
-    var d = defaultFor(scope());
+    if (same && enabled(same) && sc.contains(same)) { focusEl(same); return true; }
+    // 从弹层（设置 / 节目单 / 诊断 / 确认框）返回：回到点进弹层的那个按钮，不跳默认项
+    var back = focusBackFor(sc);
+    if (back) { focusEl(back); return true; }
+    var d = defaultFor(sc);
     if (d) { focusEl(d); return true; }
     cur = null;
     return false;
