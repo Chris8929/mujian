@@ -819,9 +819,9 @@ html.tv .tv-upd-notes {
 }
 
 /* ---------- 独立安卓手机混合包（app.mujian.phonetv）：手机影视 + TV 看电视 ---------- */
-/* 底栏「电视」入口只在 MujianPhoneTV 壳显示，其余端保持原样 */
+/* 底栏「TV」入口只在 MujianPhoneTV 壳显示，其余端保持原样；与首页/我的同格式（图标上、文字下） */
 .phone-tv-only { display: none !important; }
-html.phone-tv .phone-tv-only { display: inline-flex !important; }
+html.phone-tv .phone-tv-only { display: block !important; }
 /* 手机混合包底栏为「首页 / 我的 / 电视」三栏；横屏宽度 ≥900px 时仍保留入口 */
 html.phone-tv.and-lite .tabbar { grid-template-columns: repeat(3, 1fr); }
 html.phone-tv .tabbar { display: grid !important; }

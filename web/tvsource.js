@@ -745,7 +745,7 @@
         '</div>' +
       '</div>' +
       '<div class="tv-menu-hint">' + (PHONE_TV
-        ? '点击频道进入全屏观看 · 右上角设置可换信号源 / 优先级 · 全屏可点「上一台 / 下一台 / 频道」'
+        ? '点击频道全屏观看 · 点击空白处返回 · 右上角设置可换信号源 / 优先级 · 全屏可点「上一台 / 下一台 / 频道」'
         : '上下键 选择频道 · 左右键 换片源 · 数字键 选台 · 确定 全屏观看 · 长按确定 收藏 · 返回 关闭预览') + '</div>' +
       searchRow +
       '<div class="tv-menu-body">' +
@@ -832,7 +832,7 @@
     return '<div class="tv-side" data-stop="1">' +
       '<div class="tv-side-head"><span>频道</span><em>' + list.length + ' 个</em></div>' +
       '<div class="tv-side-list" id="tvSideList">' + (h || '<div class="tv-side-empty">暂无频道</div>') + '</div>' +
-      '<div class="tv-side-hint">上下 选择 · 确定 切换 · 返回 关闭</div></div>';
+      '<div class="tv-side-hint">' + (PHONE_TV ? '点击频道切换 · 点击列表外关闭' : '上下 选择 · 确定 切换 · 返回 关闭') + '</div></div>';
   }
   function openSide() {
     if (!S.inTv || S.player == null) return;
@@ -2130,6 +2130,37 @@
     if (S.inTv) { openMenu(); return true; }
     return false;
   }
+
+
+  // ---------- 手机混合包触屏语义（无遥控器）----------
+  // 点中可操作控件（data-act / 按钮 / 输入框）= 确定；点其他空白位置 = 取消 / 返回
+  function phoneTap(e) {
+    if (!PHONE_TV || !S.inTv) return;
+    var t = e.target;
+    var el = t && t.closest ? t : (t && t.parentElement);
+    // 左侧频道列表打开：点列表外任意位置 = 返回关闭
+    if (S.sideOpen) {
+      if (el && el.closest && el.closest('.tv-side')) return;   // 列表内交由 data-act 正常处理
+      closeSide();
+      e.stopPropagation(); e.preventDefault();
+      return;
+    }
+    // 弹层（设置 / EPG / 诊断 / 确认框 / 优先级菜单）已有遮罩点击关闭
+    if (isSettingsOpen() || isEpgOpen() || isDiagOpen() || S.dialog || S.prioMenu) return;
+    var ctrl = el && el.closest ? el.closest('[data-act], button, input, select, textarea, a, label') : null;
+    // 频道菜单打开：点空白处 = 取消返回（恢复观看）
+    if (S.menuOpen) {
+      if (ctrl) return;
+      if (S.player) { closeMenu(true); e.stopPropagation(); }
+      return;
+    }
+    // 全屏观看：点按钮/错误区按钮照常；点画面其他位置 = 返回（回到频道菜单）
+    if (S.player && !ctrl) {
+      openMenu();
+      e.preventDefault();
+    }
+  }
+  if (PHONE_TV) document.addEventListener('click', phoneTap, true);
 
   // 原生文件选择 / 备份回调
   window.__mujianFileResult = function (id, b64) { handlePickedFile(id, b64); };
