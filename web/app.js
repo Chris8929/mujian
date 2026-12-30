@@ -576,6 +576,11 @@
     S.detail.vodId = 0; S.detail.data = null; S.detail.loading = false; S.detail.error = null; S.detail.cover = '';
     renderPlayerHost();
   }
+  function detailGuessesHtml(d) {
+    return '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px"><h4 style="margin:0">猜你喜欢</h4>' +
+      (d.guessHasNext ? '<button class="btn small" data-act="guess-more">换一批</button>' : '') + '</div>' +
+      (d.guesses.length ? '<div class="grid">' + d.guesses.map(function (x) { return cardHtml(x); }).join('') + '</div>' : (d.guessLoading ? loadingHtml('正在推荐…') : ''));
+  }
   function loadGuesses(more) {
     var d = S.detail, v = d.data;
     if (!v || d.guessLoading) return;
@@ -588,7 +593,11 @@
       d.guessHasNext = !!(p && p.hasNext);
     }).catch(function () {}).then(function () {
       d.guessLoading = false;
-      if (S.detail.vodId === v.vodId) renderDetailHost();
+      if (S.detail.vodId !== v.vodId) return;
+      // 详情已渲染：只刷新「猜你喜欢」容器，不重建弹层（否则入场动画会重播，看起来像详情弹了两次）
+      var box = $('#detailGuesses');
+      if (box && !d.loading && d.data === v) { box.innerHTML = detailGuessesHtml(d); return; }
+      renderDetailHost();
     });
   }
   function isFav(id) { return S.favorites.some(function (v) { return v.vodId === id; }); }
@@ -685,9 +694,8 @@
       h += '<div class="detail-block"><div style="color:var(--text-3);font-size:12.5px">暂无可用播放线路</div></div>';
     }
 
-    h += '<div class="detail-block"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px"><h4 style="margin:0">猜你喜欢</h4>' +
-      (d.guessHasNext ? '<button class="btn small" data-act="guess-more">换一批</button>' : '') + '</div>' +
-      (d.guesses.length ? '<div class="grid">' + d.guesses.map(function (x) { return cardHtml(x); }).join('') + '</div>' : (d.guessLoading ? loadingHtml('正在推荐…') : '')) + '</div>';
+    // 猜你喜欢单独放一个容器：推荐数据后到时只局部刷新这一块，不重建整个详情（避免弹层再播一次入场动画、像弹了两次）
+    h += '<div class="detail-block" id="detailGuesses">' + detailGuessesHtml(d) + '</div>';
     h += '</div></div>';
     host.innerHTML = h;
     // 详情数据渲染完成后通知电视端：把焦点从加载期的「关闭」移到「立即播放」
