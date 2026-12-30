@@ -195,6 +195,7 @@ xcrun simctl install booted ../dist/暮见.app && xcrun simctl launch booted app
 
 | 版本 | 日期 | 说明 |
 | --- | --- | --- |
+| 1.0.4（Android 手机·含TV · 台标本地化修复） | 2026-12-30 | 修复频道台标不显示：内置 54 个频道台标原图打包进 `web/assets/tvlogo/`，`tvsource.js` `LOCAL_LOGOS` + `chLogoSrc()` 本地化引用（与源站同图），弱网/离线也显示原 CCTV / 卫视台标；versionCode 5 | 无头 Chrome 实测台标全部加载并截图目检，包内 54 张台标校验通过 |
 | 1.0.3（Android 手机·含TV · TV 页 UI 调整） | 2026-12-30 | 「刷新信号源」移到标题「TV」同行右上角（找台 / 节目单 / 设置 / 影视首页排下一行）；频道卡片去掉「央视频道 · N 路备线」描述行、台标与频道名下移；「播放中」徽标移到卡片右上角不再遮挡台标；播放中卡片改为七彩流光边框（`@property --tv-rainbow` + `conic-gradient` 遮罩）；仅手机混合包竖屏生效（`html.phone-tv`），TV 桌面版保持原样；versionCode 4 | 无头 Chrome 模拟手机 412×915 与 TV 1280×720 截图目检通过，重打 `dist/暮见-1.0.3-android-phone-tv.apk` |
 | 1.0.2（Android 手机·含TV · 底栏 TV 与触屏返回） | 2026-12-30 | 底栏「电视」改「TV」并与首页/我的排版统一对称；新增触屏语义：点频道/按钮即确定，点空白即取消返回（菜单空白回全屏、频道列表外关闭、全屏点画面回菜单）；versionCode 3 | 实体设备临时安装 + CDP 实测通过，测完卸载 |
 | 1.0.1（Android 手机·含TV · 更名「暮见·TV」） | 2026-12-30 | 应用显示名改为「暮见·TV」，versionName 1.0.1 / versionCode 2 | `aapt` 校验应用名与版本正确 |

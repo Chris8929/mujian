@@ -37,6 +37,64 @@
   // 2.6.4 起默认使用内置信号源（央视 1–17 + 全国卫视高清直连 ~3–4 Mbps），不再依赖外网拉列表
   var DEF_SOURCE = 'builtin://gitv';
   var OLD_DEF_SOURCE = 'https://cdn.jsdelivr.net/gh/mzky/checklist@master/itvlist.m3u';
+  // 内置频道台标本地化：与源站同图原样打包进 assets/tvlogo（离线 / 弱网也能显示原台标），自定义信号源的 logo 仍用远程地址
+  var LOCAL_LOGOS = {
+    'https://www.xn--rgv465a.top/tvlogo/CCTV1.png': 'assets/tvlogo/tv01.png',
+    'https://www.xn--rgv465a.top/tvlogo/CCTV2.png': 'assets/tvlogo/tv02.png',
+    'https://www.xn--rgv465a.top/tvlogo/CCTV3.png': 'assets/tvlogo/tv03.png',
+    'https://www.xn--rgv465a.top/tvlogo/CCTV4.png': 'assets/tvlogo/tv04.png',
+    'https://www.xn--rgv465a.top/tvlogo/CCTV5.png': 'assets/tvlogo/tv05.png',
+    'https://www.xn--rgv465a.top/tvlogo/CCTV5%2B.png': 'assets/tvlogo/tv06.png',
+    'https://www.xn--rgv465a.top/tvlogo/CCTV6.png': 'assets/tvlogo/tv07.png',
+    'https://www.xn--rgv465a.top/tvlogo/CCTV7.png': 'assets/tvlogo/tv08.png',
+    'https://www.xn--rgv465a.top/tvlogo/CCTV8.png': 'assets/tvlogo/tv09.png',
+    'https://www.xn--rgv465a.top/tvlogo/CCTV9.png': 'assets/tvlogo/tv10.png',
+    'https://www.xn--rgv465a.top/tvlogo/CCTV10.png': 'assets/tvlogo/tv11.png',
+    'https://www.xn--rgv465a.top/tvlogo/CCTV11.png': 'assets/tvlogo/tv12.png',
+    'https://www.xn--rgv465a.top/tvlogo/CCTV12.png': 'assets/tvlogo/tv13.png',
+    'https://www.xn--rgv465a.top/tvlogo/CCTV13.png': 'assets/tvlogo/tv14.png',
+    'https://www.xn--rgv465a.top/tvlogo/CCTV14.png': 'assets/tvlogo/tv15.png',
+    'https://www.xn--rgv465a.top/tvlogo/CCTV15.png': 'assets/tvlogo/tv16.png',
+    'https://www.xn--rgv465a.top/tvlogo/CCTV16.png': 'assets/tvlogo/tv17.png',
+    'https://www.xn--rgv465a.top/tvlogo/CCTV17.png': 'assets/tvlogo/tv18.png',
+    'https://www.xn--rgv465a.top/tvlogo/%E6%B9%96%E5%8D%97%E5%8D%AB%E8%A7%86.png': 'assets/tvlogo/tv19.png',
+    'https://www.xn--rgv465a.top/tvlogo/%E6%B5%99%E6%B1%9F%E5%8D%AB%E8%A7%86.png': 'assets/tvlogo/tv20.png',
+    'https://www.xn--rgv465a.top/tvlogo/%E4%B8%9C%E6%96%B9%E5%8D%AB%E8%A7%86.png': 'assets/tvlogo/tv21.png',
+    'https://www.xn--rgv465a.top/tvlogo/%E6%B1%9F%E8%8B%8F%E5%8D%AB%E8%A7%86.png': 'assets/tvlogo/tv22.png',
+    'https://www.xn--rgv465a.top/tvlogo/%E5%B9%BF%E4%B8%9C%E5%8D%AB%E8%A7%86.png': 'assets/tvlogo/tv23.png',
+    'https://www.xn--rgv465a.top/tvlogo/%E6%B7%B1%E5%9C%B3%E5%8D%AB%E8%A7%86.png': 'assets/tvlogo/tv24.png',
+    'https://www.xn--rgv465a.top/tvlogo/%E5%AE%89%E5%BE%BD%E5%8D%AB%E8%A7%86.png': 'assets/tvlogo/tv25.png',
+    'https://www.xn--rgv465a.top/tvlogo/%E6%B9%96%E5%8C%97%E5%8D%AB%E8%A7%86.png': 'assets/tvlogo/tv26.png',
+    'https://www.xn--rgv465a.top/tvlogo/%E9%BB%91%E9%BE%99%E6%B1%9F%E5%8D%AB%E8%A7%86.png': 'assets/tvlogo/tv27.png',
+    'https://www.xn--rgv465a.top/tvlogo/%E5%8C%97%E4%BA%AC%E5%8D%AB%E8%A7%86.png': 'assets/tvlogo/tv28.png',
+    'https://www.xn--rgv465a.top/tvlogo/%E5%A4%A9%E6%B4%A5%E5%8D%AB%E8%A7%86.png': 'assets/tvlogo/tv29.png',
+    'https://www.xn--rgv465a.top/tvlogo/%E9%87%8D%E5%BA%86%E5%8D%AB%E8%A7%86.png': 'assets/tvlogo/tv30.png',
+    'https://www.xn--rgv465a.top/tvlogo/%E6%B2%B3%E5%8C%97%E5%8D%AB%E8%A7%86.png': 'assets/tvlogo/tv31.png',
+    'https://www.xn--rgv465a.top/tvlogo/%E6%B2%B3%E5%8D%97%E5%8D%AB%E8%A7%86.png': 'assets/tvlogo/tv32.png',
+    'https://www.xn--rgv465a.top/tvlogo/%E5%B1%B1%E4%B8%9C%E5%8D%AB%E8%A7%86.png': 'assets/tvlogo/tv33.png',
+    'https://www.xn--rgv465a.top/tvlogo/%E5%B1%B1%E8%A5%BF%E5%8D%AB%E8%A7%86.png': 'assets/tvlogo/tv34.png',
+    'https://www.xn--rgv465a.top/tvlogo/%E8%BE%BD%E5%AE%81%E5%8D%AB%E8%A7%86.png': 'assets/tvlogo/tv35.png',
+    'https://www.xn--rgv465a.top/tvlogo/%E5%90%89%E6%9E%97%E5%8D%AB%E8%A7%86.png': 'assets/tvlogo/tv36.png',
+    'https://www.xn--rgv465a.top/tvlogo/%E6%B1%9F%E8%A5%BF%E5%8D%AB%E8%A7%86.png': 'assets/tvlogo/tv37.png',
+    'https://www.xn--rgv465a.top/tvlogo/%E5%B9%BF%E8%A5%BF%E5%8D%AB%E8%A7%86.png': 'assets/tvlogo/tv38.png',
+    'https://www.xn--rgv465a.top/tvlogo/%E6%B5%B7%E5%8D%97%E5%8D%AB%E8%A7%86.png': 'assets/tvlogo/tv39.png',
+    'https://www.xn--rgv465a.top/tvlogo/%E5%9B%9B%E5%B7%9D%E5%8D%AB%E8%A7%86.png': 'assets/tvlogo/tv40.png',
+    'https://www.xn--rgv465a.top/tvlogo/%E8%B4%B5%E5%B7%9E%E5%8D%AB%E8%A7%86.png': 'assets/tvlogo/tv41.png',
+    'https://www.xn--rgv465a.top/tvlogo/%E4%BA%91%E5%8D%97%E5%8D%AB%E8%A7%86.png': 'assets/tvlogo/tv42.png',
+    'https://www.xn--rgv465a.top/tvlogo/%E7%94%98%E8%82%83%E5%8D%AB%E8%A7%86.png': 'assets/tvlogo/tv43.png',
+    'https://www.xn--rgv465a.top/tvlogo/%E9%9D%92%E6%B5%B7%E5%8D%AB%E8%A7%86.png': 'assets/tvlogo/tv44.png',
+    'https://www.xn--rgv465a.top/tvlogo/%E8%A5%BF%E8%97%8F%E5%8D%AB%E8%A7%86.png': 'assets/tvlogo/tv45.png',
+    'https://www.xn--rgv465a.top/tvlogo/%E6%96%B0%E7%96%86%E5%8D%AB%E8%A7%86.png': 'assets/tvlogo/tv46.png',
+    'https://www.xn--rgv465a.top/tvlogo/%E5%86%85%E8%92%99%E5%8F%A4%E5%8D%AB%E8%A7%86.png': 'assets/tvlogo/tv47.png',
+    'https://www.xn--rgv465a.top/tvlogo/%E5%AE%81%E5%A4%8F%E5%8D%AB%E8%A7%86.png': 'assets/tvlogo/tv48.png',
+    'https://www.xn--rgv465a.top/tvlogo/%E5%85%B5%E5%9B%A2%E5%8D%AB%E8%A7%86.png': 'assets/tvlogo/tv49.png',
+    'https://www.xn--rgv465a.top/tvlogo/%E4%B8%9C%E5%8D%97%E5%8D%AB%E8%A7%86.png': 'assets/tvlogo/tv50.png',
+    'https://www.xn--rgv465a.top/tvlogo/%E9%99%95%E8%A5%BF%E5%8D%AB%E8%A7%86.png': 'assets/tvlogo/tv51.png',
+    'https://www.xn--rgv465a.top/tvlogo/%E5%8D%A1%E9%85%B7%E5%B0%91%E5%84%BF.png': 'assets/tvlogo/tv52.png',
+    'https://www.xn--rgv465a.top/tvlogo/%E9%87%91%E9%B9%B0%E5%8D%A1%E9%80%9A.png': 'assets/tvlogo/tv53.png',
+    'https://www.xn--rgv465a.top/tvlogo/%E5%98%89%E4%BD%B3%E5%8D%A1%E9%80%9A.png': 'assets/tvlogo/tv54.png',
+  };
+  function chLogoSrc(u) { return LOCAL_LOGOS[u] || u; }
   var BUILTIN_M3U = [
     "#EXTM3U x-tvg-url=\"https://dl.51zmt.top/dl/e.xml\"",
     "#EXTINF:-1 tvg-name=\"CCTV1\" tvg-id=\"CCTV1\" tvg-logo=\"https://www.xn--rgv465a.top/tvlogo/CCTV1.png\" group-title=\"央视频道\",CCTV1",
@@ -654,7 +712,7 @@
           '<div class="tvc-top"><span class="tvc-badge">' + esc(badge) + '</span>' +
           (PHONE_TV ? '' : curTag) +
           (isFav(ch) ? '<span class="tvc-fav">★</span>' : '') +
-          (ch.logo ? '<img src="' + attr(ch.logo) + '" alt="" onerror="this.style.display=\'none\'">' : '') + '</div>' +
+          (ch.logo ? '<img src="' + attr(chLogoSrc(ch.logo)) + '" alt="" onerror="this.style.display=\'none\'">' : '') + '</div>' +
           (PHONE_TV ? curTag : '') +
           '<div class="tvc-name">' + esc(ch.name) + '</div>' +
           '<div class="tvc-meta">' + esc(ch.group) + ' · ' + ch.urls.length + ' 路备线</div>' +

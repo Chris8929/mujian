@@ -11,6 +11,9 @@ struct ChangelogEntry: Identifiable {
 
 enum ChangelogData {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "1.0.4", platform: "Android 手机（含 TV 功能）", date: "2026-12-30", items: [
+            "修复频道台标不显示：内置 54 个频道台标原图打包进应用本地，离线 / 弱网也显示原本的 CCTV / 卫视台标"
+        ]),
         ChangelogEntry(version: "1.0.3", platform: "Android 手机（含 TV 功能）", date: "2026-12-30", items: [
             "「刷新信号源」移到标题「TV」同行右上角，找台 / 节目单 / 设置 / 影视首页排在下一行",
             "频道卡片去掉「央视频道 · N 路备线」描述行，台标与频道名整体下移",
