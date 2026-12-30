@@ -608,10 +608,22 @@
     save(KEY.favorites, S.favorites);
     return fav;
   }
+  // 电视版影片信息加载提示：不弹居中的加载对话框，只在屏幕右下角显示「加载影片信息」+ 动态省略号
+  function tvInfoTip(on) {
+    var el = $('#tvInfoTip');
+    if (!on) { if (el && el.parentNode) el.parentNode.removeChild(el); return; }
+    if (el) return;
+    el = document.createElement('div');
+    el.id = 'tvInfoTip';
+    el.className = 'tv-loadtip';
+    el.innerHTML = '<span class="tv-loadtip-txt">加载影片信息</span><span class="tv-loadtip-dots"><i></i><i></i><i></i></span>';
+    (document.body || document.documentElement).appendChild(el);
+  }
   function renderDetailHost() {
     var d = S.detail;
     var host = $('#detailHost');
     if (!host) return;
+    tvInfoTip(false);
     // 安卓手机版取消了详情页：任何情况下都不渲染详情浮层
     if (AND_LITE) { host.innerHTML = ''; return; }
     // Windows 侧栏版：播放中收起详情浮层，不显示任何详情遮罩
@@ -619,6 +631,8 @@
     if (!d.vodId) { host.innerHTML = ''; return; }
     var h = '<div class="sheet-mask" data-act="detail-mask"><div class="sheet" data-stop="1">';
     if (d.loading) {
+      // 电视版：加载中不弹对话框，保持首页画面，只在角落提示；数据到位后再弹出详情
+      if (IS_TV) { host.innerHTML = ''; tvInfoTip(true); return; }
       h += '<button class="close" data-act="detail-close">✕</button>' + loadingHtml('正在加载影片详情…');
       host.innerHTML = h + '</div></div>';
       return;

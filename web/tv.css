@@ -719,3 +719,28 @@ html.tv .tvp-chip.on { color: var(--tv-accent-soft); background: rgba(100, 210, 
 html.tv .tvp-chip.tv-focus { color: #fff; background: rgba(100, 210, 255, 0.26); border-color: rgba(100, 210, 255, 0.62); }
 html.tv .tvp-chip.tvp-ep { padding: 11px 20px; min-width: 128px; text-align: center; box-sizing: border-box; }
 html.tv .tvp-empty { padding: 10px 0 4px; font-size: 20px; color: var(--text-3); }
+
+/* ---------- 电视版影片信息加载提示（2.6.1）：不弹对话框，右下角「加载影片信息」+ 动态省略号 ---------- */
+html.tv .tv-loadtip {
+  position: fixed; right: 44px; bottom: 40px; z-index: 70;
+  display: flex; align-items: center;
+  padding: 13px 24px 13px 26px; border-radius: 999px;
+  background: rgba(16, 20, 28, 0.88); border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.5);
+  color: rgba(235, 245, 250, 0.82); font-size: 17px; font-weight: 500; letter-spacing: 0.4px;
+  pointer-events: none; animation: tvLoadTipIn .18s ease-out;
+}
+html.tv .tv-loadtip-dots { display: inline-block; margin-left: 8px; line-height: 1; }
+html.tv .tv-loadtip-dots i {
+  display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%;
+  background: var(--accent); vertical-align: middle; opacity: .25;
+  animation: tvLoadDot 1.2s infinite ease-in-out;
+}
+html.tv .tv-loadtip-dots i:nth-child(2) { animation-delay: .18s; }
+html.tv .tv-loadtip-dots i:nth-child(3) { animation-delay: .36s; }
+@keyframes tvLoadDot {
+  0%, 100% { opacity: .22; transform: translateY(0); }
+  35% { opacity: 1; transform: translateY(-4px); }
+  70% { opacity: .22; transform: translateY(0); }
+}
+@keyframes tvLoadTipIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
