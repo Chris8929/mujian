@@ -68,6 +68,9 @@
     if (eh && eh.children.length) return eh;
     var mh = doc.querySelector('#tvMenuHost');
     if (mh && mh.children.length) return mh;
+    // 电视版点播播放器的选择面板（数据源 / 清晰度 / 选集）：打开时方向与确定只在面板内走
+    var tps = doc.getElementById('tpSheetWrap');
+    if (tps && !tps.classList.contains('hidden')) return tps;
     var ph = doc.querySelector('#playerHost');
     if (ph && ph.children.length) return ph;
     var th = doc.querySelector('#topicHost');
@@ -93,6 +96,7 @@
     var act = el.getAttribute && el.getAttribute('data-act');
     if (act && EXCLUDE_ACT[act]) return false;
     if (el.matches && el.matches('.brand img')) return false;   // 品牌图仅装饰，不参与遥控焦点
+    if (el.classList && el.classList.contains('tv-nofocus')) return false;   // 仅鼠标可点的装饰性按钮（如播放器面板 ✕，遥控返回即可关）
     return visible(el);
   }
 
@@ -154,12 +158,22 @@
     if (!el) return;
     syncOverlayLock();
     // 先批量读几何再改 class，避免「写样式 → 读位置」触发同步重排
-    var inPlayer = el.closest && el.closest('#playerHost');
+    var inPlayer = el.closest && el.closest('#playerHost') && !(el.closest && el.closest('.tvp-sheet-panel'));
     var side = el.closest && el.closest('.filter-side, .tv-menu-left');
-    var sheet = el.closest && el.closest('.sheet');
+    var sheet = el.closest && el.closest('.sheet, .tvp-sheet-panel');
     var er = (!noScroll && !inPlayer) ? rectOf(el) : null;
-    var dy = 0, dx = 0, sideDy = 0, sr = null, scrollTop = 0;
+    var dy = 0, dx = 0, sideDy = 0, sr = null, scrollTop = 0, stripDx = 0;
     if (er) {
+      // 横向标签条 / 专题横排：焦点移到条外的标签时只滚这条，不滚整页
+      var strip = el.closest && el.closest('.chips.scroll, .row-scroll');
+      if (strip && strip.scrollWidth > strip.clientWidth + 2) {
+        var pr = rectOf(strip);
+        if (pr.width > 0) {
+          var sp = 20;
+          if (er.left < pr.left + sp) stripDx = er.left - (pr.left + sp);
+          else if (er.right > pr.right - sp) stripDx = er.right - (pr.right - sp);
+        }
+      }
       // 弹层（影片介绍 / 专题 / 设置）内的焦点移动只滚弹层自身，绝不滚动背景页面
       if (sheet) {
         sr = rectOf(sheet);
@@ -197,6 +211,7 @@
     if (ov && ov.id) focusMem[ov.id] = { el: el, key: lastKey };
     // 仅「进入编辑态」的输入框才放行按键；方向键路过输入框时仍由遥控导航接管
     if (el !== editing) setPassthrough(false);
+    if (stripDx) (el.closest('.chips.scroll, .row-scroll')).scrollLeft += stripDx;
     if (sideDy) (sheet || side).scrollTop += sideDy;
     else if (dy || dx) {
       try { window.scrollBy({ top: dy, left: dx, behavior: 'smooth' }); }
@@ -229,7 +244,7 @@
 
   function defaultFor(sc) {
     var sels;
-    if (sc.id === 'playerHost') sels = ['#playerStatus .btn', '#video', '[data-act="player-back"]', 'button'];
+    if (sc.id === 'playerHost') sels = ['#tpStage', '#playerStatus .btn', '#video', '[data-act="player-back"]', 'button'];
     else if (sc.id === 'tvMenuHost') sels = ['.tv-channel.cur', '.tv-channel', '.tv-err-btns .btn.primary', '.tv-cats .chip', '.tv-menu-headbtns button', 'button'];
     else if (sc.id === 'tvDialogHost') sels = ['[data-act="tv-confirm-cancel"]', 'button'];
     else if (sc.id === 'tvEpgHost') sels = ['[data-act="tv-epg-close"]', 'button'];
@@ -312,39 +327,71 @@
     return doc.body;
   }
 
-  // 垂直方向：取 y 轴上离当前位置最近的下一行控件；同一水平带内再按横向距离决定落点
-  function pickVertical(arr, dir, cr, cx, cy) {
-    var curTopbar = cur.closest && cur.closest('.topbar');
-    var cands = [];
+  // 方向导航（参照 AOSP FocusFinder / Leanback SpatialNavigator / norigin-spatial-navigation 的思路）：
+  //   1) 候选必须在按键方向上（AOSP isCandidate：越过近边，或沿该轴明显错开且不整体落在反方向）；
+  //   2) 「光束内」（垂直于移动轴的投影区间有重叠，如正下方那张卡、同一行右侧那张卡）优先于光束外；
+  //   3) 光束内多个候选取加权距离最近：13 × 主轴间隙² + 垂直中心偏移²（主轴间隙 = 边缘间距，AOSP 权重）；
+  //   4) 垂直方向若光束外候选已足够近（光束内最近者主轴间隙 ≥ 光束外最近者到远边距离），则取更近的光束外候选，
+  //      对应 AOSP beamBeats 的纵向例外，避免为了「正下方」跳过真正贴着脚下的控件；
+  //   5) 祖先容器（contains 当前焦点）不参与，避免从内部控件按方向键时被整块铺满的容器截走。
+  // 是否位于 direction 方向上（AOSP FocusFinder.isCandidate 的矩形版）：
+  // 完全越过近边，或主要沿该方向错开且不是整体落在反方向（避免「同列上方那张卡」被当成右侧候选）。
+  function inDirection(dir, s, d) {
+    if (dir === 'left') return (s.left >= d.right) || (s.left > d.left && s.right > d.right && (s.top < d.top || s.bottom < d.bottom));
+    if (dir === 'right') return (s.right <= d.left) || (s.left < d.left && s.right < d.right && (s.top < d.top || s.bottom < d.bottom));
+    if (dir === 'up') return (s.top >= d.bottom) || (s.top > d.top && s.bottom > d.bottom && (s.left < d.left || s.right < d.right));
+    return (s.bottom <= d.top) || (s.top < d.top && s.bottom < d.bottom && (s.left < d.left || s.right < d.right));
+  }
+
+  function pickDir(dir, arr, curEl) {
+    var cr = rectOf(curEl);
+    var ccx = cr.left + cr.width / 2, ccy = cr.top + cr.height / 2;
+    var horiz = dir === 'left' || dir === 'right';
+    var pos = dir === 'right' || dir === 'down';
+    var beamBest = null, otherBest = null;
     for (var i = 0; i < arr.length; i++) {
       var el = arr[i];
-      if (el === cur) continue;
-      if (el.contains(cur) && el.tagName === 'VIDEO') continue;
-      // 上移只落在上一行标签，不跳到分组标题旁的「收起/展开」按钮（下移仍可经过它）；
-      // TV 页的「刷新」按钮同理，上移直接回到顶栏
-      if (dir === 'up' && el.classList && (el.classList.contains('fg-toggle') || el.classList.contains('tv-refresh'))) continue;
+      if (el === curEl) continue;
+      if (el.contains && el.contains(curEl)) continue;
       var r = rectOf(el);
-      var ey = r.top + r.height / 2, ex = r.left + r.width / 2;
-      var dy = ey - cy;
-      // 固定顶栏不受页面滚动影响，即使当前首行被卷到顶栏下方也不应被判成「同行」而跳过
-      var inTopbar = el.closest && el.closest('.topbar');
-      var topbarAbove = dir === 'up' && inTopbar && !curTopbar;
-      // 垂直重叠视为同一行，跳过（同行标签不算「下一行」）
-      if (dir === 'down' && (dy <= 2 || r.top < cr.bottom - 4)) continue;
-      if (dir === 'up' && !topbarAbove && (dy >= -2 || r.bottom > cr.top + 4)) continue;
-      if (topbarAbove && dy >= -2) continue;
-      cands.push({ el: el, primary: Math.abs(dy), perp: Math.abs(ex - cx) });
+      if (r.width <= 2 || r.height <= 2) continue;
+      if (!inDirection(dir, cr, r)) continue;
+      var major = pos
+        ? (horiz ? r.left - cr.right : r.top - cr.bottom)
+        : (horiz ? cr.left - r.right : cr.top - r.bottom);
+      if (major < 0) major = 0;
+      var far = pos
+        ? (horiz ? r.right - cr.right : r.bottom - cr.bottom)
+        : (horiz ? cr.left - r.left : cr.top - r.top);
+      if (far < 1) far = 1;
+      var perp = horiz ? Math.abs((r.top + r.height / 2) - ccy) : Math.abs((r.left + r.width / 2) - ccx);
+      var overlap = horiz
+        ? Math.min(cr.bottom, r.bottom) - Math.max(cr.top, r.top)
+        : Math.min(cr.right, r.right) - Math.max(cr.left, r.left);
+      var c = { el: el, major: major, far: far, score: 13 * major * major + perp * perp };
+      if (overlap > 2) {
+        if (!beamBest || c.score < beamBest.score) beamBest = c;
+      } else {
+        // 横向移动不跨行远跳：垂直中心偏移超过两者较高者的一半视为另一行，直接跳过（行尾就停住）
+        if (horiz && perp > Math.max(cr.height, r.height) * 0.5) continue;
+        if (!otherBest || c.score < otherBest.score) otherBest = c;
+      }
     }
-    if (!cands.length) return null;
-    var minP = Infinity;
-    for (var j = 0; j < cands.length; j++) if (cands[j].primary < minP) minP = cands[j].primary;
-    var tol = Math.max(6, cr.height * 0.35);
-    var out = null, minPerp = Infinity;
-    for (var k = 0; k < cands.length; k++) {
-      if (cands[k].primary > minP + tol) continue;
-      if (cands[k].perp < minPerp) { minPerp = cands[k].perp; out = cands[k].el; }
+    if (beamBest && otherBest) {
+      if (horiz) return beamBest.el;
+      return beamBest.major < otherBest.far ? beamBest.el : otherBest.el;
     }
-    return out;
+    return (beamBest || otherBest) ? (beamBest || otherBest).el : null;
+  }
+
+  // 在给定候选集合里按方向取最优控件，并把焦点移过去（面板等容器内可复用）
+  function moveWithin(arr, dir) {
+    if (!arr.length) return false;
+    var anchor = (cur && doc.contains(cur) && enabled(cur)) ? cur : arr[0];
+    var best = pickDir(dir, arr, anchor);
+    if (!best) return false;
+    focusEl(best);
+    return true;
   }
 
   function move(dir) {
@@ -405,42 +452,16 @@
     if (v) {
       if (dir === 'left' || dir === 'right') { seek(dir === 'right' ? 10 : -10); return; }
     }
-    var cr = rectOf(cur);
-    var cx = cr.left + cr.width / 2, cy = cr.top + cr.height / 2;
-    // 优先在同一区域内移动，找不到再放宽到全页，避免被其它区域的控件吸走
+    // 内容区左右移动不跨进顶栏：否则网格最后一张卡按「右」会跳到顶栏搜索框（真机实测），
+    // 再按确定就变成编辑搜索词、弹出输入法。回到顶栏请按「上」。
+    if (!inTop && (dir === 'left' || dir === 'right')) {
+      list = list.filter(function (el) { return !(el.closest && el.closest('.topbar')); });
+    }
+    // 优先在同一区域内按几何方向取最优；本区域没有候选时放宽到全部候选，行尾 / 边角不再是死路
     var region = regionOf(cur);
     var pool = list.filter(function (el) { return regionOf(el) === region; });
-    if (!pool.length) pool = list;
-    var best = null;
-    if (dir === 'down' || dir === 'up') {
-      best = pickVertical(pool, dir, cr, cx, cy);
-      if (!best && pool !== list) best = pickVertical(list, dir, cr, cx, cy);
-    } else {
-      var pickHorizontal = function (arr) {
-        var out = null, bs = Infinity;
-        for (var i = 0; i < arr.length; i++) {
-          var el = arr[i];
-          if (el === cur) continue;
-          if (el.contains(cur) && el.tagName === 'VIDEO') continue;
-          // 内容区左右移动不跨进顶栏：否则网格最后一张卡按「右」会跳到顶栏搜索框（真机实测），
-          // 再按确定就变成编辑搜索词、弹出输入法。回到顶栏请按「上」。
-          if (!inTop && el.closest && el.closest('.topbar')) continue;
-          var r = rectOf(el);
-          var ex = r.left + r.width / 2, ey = r.top + r.height / 2;
-          var dx = ex - cx, dy = ey - cy, primary, perp;
-          if (dir === 'right') { if (dx <= 2) continue; primary = dx; perp = Math.abs(dy); }
-          else { if (dx >= -2) continue; primary = -dx; perp = Math.abs(dy); }
-          var score = primary + perp * 2.2;
-          if (Math.abs(dy) > cr.height * 0.6) score += 80;
-          if (score < bs) { bs = score; out = el; }
-        }
-        return out;
-      };
-      best = pickHorizontal(pool);
-      // 仅「左侧筛选栏 → 右侧结果区」需要跨区域兜底；其它内容（如 TV 频道网格）只管本区域内，
-      // 行尾/边角没有候选就停住，避免误跳到「↻ 刷新」或顶栏控件
-      if (!best && pool !== list && cur.closest && cur.closest('.filter-side')) best = pickHorizontal(list);
-    }
+    var best = pickDir(dir, pool, cur);
+    if (!best && pool.length !== list.length) best = pickDir(dir, list, cur);
     // 从页面内容区按「上」回到顶栏：统一落到当前所在栏目按钮，
     // 保证标题栏永远可达，且不因横向最近误落到别的导航按钮而自动切错页
     if (dir === 'up' && !inTop && scope() === doc.body) {
@@ -530,6 +551,21 @@
     focusEl(el);
     return true;
   };
+  window.__mujianFocusEl = function (el) {
+    if (!el || !doc.contains(el) || !enabled(el)) return false;
+    resetRects();
+    focusEl(el);
+    return true;
+  };
+  // 在指定候选集合内按方向移动焦点（供 TV 播放器控制层 / 选择面板等自定义区域复用同一套几何规则）
+  window.__mujianMoveWithin = function (sel, dir) {
+    resetRects();
+    var box = typeof sel === 'string' ? doc.querySelector(sel) : sel;
+    if (!box) return false;
+    var nodes = box.querySelectorAll(SEL), arr = [];
+    for (var i = 0; i < nodes.length; i++) if (enabled(nodes[i])) arr.push(nodes[i]);
+    return moveWithin(arr, dir);
+  };
 
   // 从桌面再次进入应用：页面回首页的同时把焦点重置到首页默认位置
   window.__mujianResetFocus = function () {
@@ -551,6 +587,8 @@
       try { if (window.TvSource && window.TvSource.longOk) window.TvSource.longOk(); } catch (e) {}
       return true;
     }
+    // 电视版点播播放器：控制层（片名 / 暂停 / 数据源 / 清晰度 / 选集）与主画面的焦点切换由播放器直接消费
+    try { if (window.__mujianTvPlayerKey && window.__mujianTvPlayerKey(act)) return true; } catch (e) {}
     switch (act) {
       case 'up': move('up'); break;
       case 'down': move('down'); break;

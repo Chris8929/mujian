@@ -622,3 +622,100 @@ html.tv .tv-diag-errs { padding: 10px 12px; border-radius: 9px; background: rgba
   html.tv .tv-focus { transition: none; -webkit-transition: none; }
   html.tv .card.tv-focus .poster { transform: none; }
 }
+
+/* ---------- 电视版点播播放器（2.6.0）：主画面整屏最大化 + 确定键呼出控制层 ---------- */
+html.tv .tvp { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 80; background: #000; overflow: hidden; }
+html.tv .tvp-stage { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: #000; }
+html.tv .tvp-stage video { width: 100%; height: 100%; object-fit: contain; background: #000; outline: none; }
+html.tv .tvp-stage.tv-focus { position: absolute; box-shadow: none !important; outline: none !important; }
+/* 缓冲 / 加载底图：当前影片的展示图（模糊压暗铺满），不用灰黑默认底 */
+html.tv .tvp-bg {
+  position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 1; overflow: hidden;
+  opacity: 0; transition: opacity .25s ease; background: #0a1424; pointer-events: none;
+}
+html.tv .tvp.is-loading .tvp-bg { opacity: 1; }
+html.tv .tvp-bg img { display: block; width: 100%; height: 100%; object-fit: cover; filter: blur(16px) brightness(0.62) saturate(1.1); transform: scale(1.1); }
+html.tv .tvp-bg::after {
+  content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0;
+  background: radial-gradient(ellipse at center, rgba(4, 10, 20, 0) 0%, rgba(4, 10, 20, 0.42) 100%);
+}
+html.tv .tvp-status {
+  z-index: 2; background: rgba(0, 0, 0, 0.10); color: rgba(255, 255, 255, 0.92);
+  font-size: 26px; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.72);
+}
+html.tv .tvp-status > * + * { margin-top: 16px; }
+html.tv .tvp-status .spinner { width: 44px; height: 44px; border-width: 4px; border-top-color: var(--accent); filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.5)); }
+html.tv .tvp-status .ps-ic { font-size: 46px; line-height: 1; }
+html.tv .tvp-status .ps-actions { display: flex; align-items: center; justify-content: center; }
+html.tv .tvp-status .ps-actions .btn { padding: 11px 26px; font-size: 18px; }
+html.tv .tvp-status .ps-actions .btn + .btn { margin-left: 14px; }
+
+/* 控制层：上方片名、正中暂停 / 播放、下方数据源 / 清晰度 / 选集 */
+html.tv .tvp-hud { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 4; opacity: 0; pointer-events: none; transition: opacity .2s ease; }
+html.tv .tvp-hud.show { opacity: 1; pointer-events: auto; }
+html.tv .tvp.sheet-open .tvp-hud { opacity: 0; }
+html.tv .tvp-top {
+  position: absolute; top: 0; left: 0; right: 0; padding: 40px 60px 96px;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.46) 55%, rgba(0, 0, 0, 0) 100%);
+}
+html.tv .tvp-title {
+  font-size: 40px; font-weight: 700; letter-spacing: -0.5px; line-height: 1.2; color: #fff;
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.6);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+html.tv .tvp-sub { margin-top: 10px; font-size: 20px; font-weight: 500; color: rgba(235, 245, 250, 0.82); text-shadow: 0 1px 10px rgba(0, 0, 0, 0.6); }
+html.tv .tvp-play {
+  position: absolute; left: 50%; top: 50%; width: 108px; height: 108px; margin: -54px 0 0 -54px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; color: #fff;
+  background: rgba(18, 28, 44, 0.62); border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 14px 44px rgba(0, 0, 0, 0.5);
+}
+html.tv .tvp-play svg { width: 46px; height: 46px; }
+html.tv .tvp.is-loading .tvp-play { opacity: 0; }
+html.tv .tvp-play.tv-focus { position: absolute; background: rgba(100, 210, 255, 0.30); border-color: rgba(140, 232, 255, 0.85); transform: scale(1.1); }
+html.tv .tvp-bottom {
+  position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; padding: 110px 60px 46px;
+  background: linear-gradient(0deg, rgba(0, 0, 0, 0.86) 0%, rgba(0, 0, 0, 0.46) 55%, rgba(0, 0, 0, 0) 100%);
+}
+html.tv .tvp-opt {
+  display: inline-flex; align-items: baseline; max-width: 440px; margin-right: 20px; padding: 14px 30px; border-radius: 999px;
+  background: rgba(22, 32, 48, 0.80); border: 1px solid rgba(255, 255, 255, 0.16); color: rgba(255, 255, 255, 0.86);
+  font-size: 21px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+html.tv .tvp-opt .k { flex: 0 0 auto; color: rgba(158, 233, 251, 0.86); margin-right: 12px; }
+html.tv .tvp-opt b { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #fff; font-weight: 700; }
+html.tv .tvp-opt.tv-focus { background: rgba(100, 210, 255, 0.26); border-color: rgba(100, 210, 255, 0.62); }
+
+/* 快进 / 快退 / 暂停提示 */
+html.tv .tvp-osd {
+  position: absolute; left: 50%; bottom: 21%; z-index: 5; transform: translateX(-50%);
+  padding: 12px 26px; border-radius: 999px; background: rgba(10, 12, 16, 0.82); border: 1px solid rgba(255, 255, 255, 0.10);
+  color: #fff; font-size: 22px; font-weight: 600; white-space: nowrap; opacity: 0; pointer-events: none;
+  transition: opacity .18s ease;
+}
+html.tv .tvp-osd.show { opacity: 1; }
+
+/* 数据源 / 清晰度 / 选集选择面板 */
+html.tv .tvp-sheet-wrap { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 6; }
+html.tv .tvp-sheet-mask { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: rgba(0, 0, 0, 0.58); }
+html.tv .tvp-sheet-panel {
+  position: absolute; left: 0; right: 0; bottom: 0; max-height: 70vh; overflow-y: auto; box-sizing: border-box;
+  padding: 30px 60px 44px; background: #17181c; border-top: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 30px 30px 0 0; box-shadow: 0 -24px 70px rgba(0, 0, 0, 0.62);
+  animation: tvpRise .18s ease-out;
+}
+@keyframes tvpRise { from { transform: translateY(22px); opacity: .5; } to { transform: none; opacity: 1; } }
+html.tv .tvp-sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; }
+html.tv .tvp-sheet-head b { font-size: 30px; font-weight: 700; letter-spacing: -0.3px; color: #fff; }
+html.tv .tvp-sheet-close { flex: 0 0 auto; width: 52px; height: 52px; margin-left: 20px; border-radius: 50%; background: rgba(255, 255, 255, 0.10); color: var(--text-2); font-size: 22px; }
+html.tv .tvp-sheet-close.tv-focus, html.tv .tvp-sheet-close:hover { color: #fff; }
+html.tv .tvp-sheet-opts { display: flex; flex-wrap: wrap; align-items: center; }
+html.tv .tvp-chip {
+  margin: 0 14px 14px 0; padding: 12px 26px; border-radius: 999px; font-size: 20px; font-weight: 600;
+  color: var(--text-2); background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.08);
+  white-space: nowrap; max-width: 560px; overflow: hidden; text-overflow: ellipsis;
+}
+html.tv .tvp-chip.on { color: var(--tv-accent-soft); background: rgba(100, 210, 255, 0.16); border-color: rgba(100, 210, 255, 0.42); }
+html.tv .tvp-chip.tv-focus { color: #fff; background: rgba(100, 210, 255, 0.26); border-color: rgba(100, 210, 255, 0.62); }
+html.tv .tvp-chip.tvp-ep { padding: 11px 20px; min-width: 128px; text-align: center; box-sizing: border-box; }
+html.tv .tvp-empty { padding: 10px 0 4px; font-size: 20px; color: var(--text-3); }
