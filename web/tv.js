@@ -359,6 +359,13 @@
       if (el.contains && el.contains(curEl)) continue;
       var r = rectOf(el);
       if (r.width <= 2 || r.height <= 2) continue;
+      // 焦点卡带放大变换（.tv-focus），同排相邻卡片会被 inDirection 误判成「下方 / 上方」候选：
+      // 要求候选中心在主方向上明显越过当前中心，避免按「下」跳到同一行下一列（往右跑）
+      var tcx = r.left + r.width / 2, tcy = r.top + r.height / 2;
+      if (dir === 'down' && tcy <= ccy + Math.min(cr.height, r.height) * 0.25) continue;
+      if (dir === 'up' && tcy >= ccy - Math.min(cr.height, r.height) * 0.25) continue;
+      if (dir === 'right' && tcx <= ccx + Math.min(cr.width, r.width) * 0.25) continue;
+      if (dir === 'left' && tcx >= ccx - Math.min(cr.width, r.width) * 0.25) continue;
       if (!inDirection(dir, cr, r)) continue;
       var major = pos
         ? (horiz ? r.left - cr.right : r.top - cr.bottom)
@@ -465,6 +472,15 @@
     var region = regionOf(cur);
     var pool = list.filter(function (el) { return regionOf(el) === region; });
     var best = pickDir(dir, pool, cur);
+    // 频道列表：走到最后一个频道（或最末一行）继续按「下」循环回最上面的第一个频道
+    // 注意频道按分类分成多个 .tv-grid，这里要在整个 #tvMenuList 里取首尾
+    var inChList = cur.closest ? cur.closest('#tvMenuList') : null;
+    if (!best && inChList && dir === 'down') {
+      var cellNodes = inChList.querySelectorAll('.tv-channel');
+      for (var ci = 0; ci < cellNodes.length; ci++) {
+        if (enabled(cellNodes[ci])) { focusEl(cellNodes[ci]); return; }
+      }
+    }
     if (!best && pool.length !== list.length) best = pickDir(dir, list, cur);
     // 从页面内容区按「上」回到顶栏：统一落到当前所在栏目按钮，
     // 保证标题栏永远可达，且不因横向最近误落到别的导航按钮而自动切错页

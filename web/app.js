@@ -2149,9 +2149,9 @@
     var p = S.player;
     if (!p) {
       if (AND_LITE && S.detail.vodId && S.detail.loading) {
-        host.innerHTML = '<div class="ph-load' + (S.detail.cover ? ' has-cover' : '') + '">' + phBgHtml(S.detail.cover) + '<button class="ph-back" data-act="ph-back" aria-label="返回">‹</button><span class="spinner"></span><div>正在加载影片…</div></div>';
+        host.innerHTML = '<div class="ph-load' + (S.detail.cover ? ' has-cover' : '') + '">' + phBgHtml(S.detail.cover) + '<button class="ph-back" data-act="ph-back" aria-label="返回">' + ppSvg('back') + '</button><span class="spinner"></span><div>正在加载影片…</div></div>';
       } else if (AND_LITE && S.detail.vodId && S.detail.error) {
-        host.innerHTML = '<div class="ph-load' + (S.detail.cover ? ' has-cover' : '') + '">' + phBgHtml(S.detail.cover) + '<button class="ph-back" data-act="ph-back" aria-label="返回">‹</button><div class="ph-err"><div class="big">⚠</div><div class="t">' + esc(S.detail.error) + '</div><div class="ps-actions"><button class="btn small primary" data-act="ph-retry">重试</button><button class="btn small" data-act="ph-back">返回</button></div></div></div>';
+        host.innerHTML = '<div class="ph-load' + (S.detail.cover ? ' has-cover' : '') + '">' + phBgHtml(S.detail.cover) + '<button class="ph-back" data-act="ph-back" aria-label="返回">' + ppSvg('back') + '</button><div class="ph-err"><div class="big">⚠</div><div class="t">' + esc(S.detail.error) + '</div><div class="ps-actions"><button class="btn small primary" data-act="ph-retry">重试</button><button class="btn small" data-act="ph-back">返回</button></div></div></div>';
       } else {
         host.innerHTML = '';
       }

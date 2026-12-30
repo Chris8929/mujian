@@ -899,3 +899,18 @@ html.phone-tv .tabbar { display: grid !important; }
 /* 播放中频道卡片的七彩流光边框（conic-gradient 角度动画） */
 @property --tv-rainbow { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
 @keyframes tvRainbowSpin { to { --tv-rainbow: 360deg; } }
+
+/* 刷新信号源：加载中箭头顺时针旋转（直到信号源刷新完成） */
+.tv-ref-ico { display: inline-block; margin-right: 5px; font-style: normal; line-height: 1; transform-origin: 50% 50%; }
+.tv-menu-refresh.is-loading .tv-ref-ico { animation: tvRefSpin .7s linear infinite; }
+@keyframes tvRefSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+/* 手机混合包底栏：TV 电视图案图标（与其它栏图标同高居中） */
+.tab-ico { display: flex !important; align-items: center; justify-content: center; height: 20px; }
+.tab-ico svg { display: block; }
+
+/* 手机混合包首页：三列卡片，一屏能看到更多影片（原来两列一屏只能看到 4 部） */
+html.phone-tv.and-lite .grid { grid-template-columns: repeat(3, 1fr); gap: 14px 10px; }
+html.phone-tv.and-lite .card .poster { border-radius: 10px; }
+html.phone-tv.and-lite .card .name { margin-top: 6px; font-size: 12.5px; }
+html.phone-tv.and-lite .card .meta { font-size: 10.5px; }
