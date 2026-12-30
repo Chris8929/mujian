@@ -739,7 +739,7 @@
           '<button class="btn small" data-act="tv-menu-refresh">' + (S.loading ? '刷新中…' : '↻ 刷新信号源') + '</button>' +
           '<button class="btn small" data-act="tv-search">🔍 找台</button>' +
           '<button class="btn small" data-act="tv-epg">📅 节目单</button>' +
-          '<button class="btn small" data-act="tv-settings">⚙ 设置</button>' +
+          '<button class="btn small' + (updHasNews() ? ' tv-upd-has' : '') + '" data-act="tv-settings">⚙ 设置</button>' +
           '<button class="btn small" data-act="tv-menu-home">影视首页</button>' +
         '</div>' +
       '</div>' +
@@ -1083,6 +1083,127 @@
     }, PREVIEW_DEBOUNCE);
   }
 
+  // ---------- TV 版后台更新检测（GitHub Releases / android-tv apk） ----------
+  // 启动后静默检测一次，此后每 2 小时复核；有新版本只在「设置」入口亮绿点 + 设置内展示，
+  // 全屏看电视时不弹窗打扰。设置内可手动「检查更新 / 忽略此版本 / 前往下载」。
+  var TV_VER = (function () {
+    var m = /(?:^|\s)MujianTV\/([0-9]+(?:\.[0-9]+)+)/i.exec(navigator.userAgent || '');
+    return m ? m[1] : '0.0.0';
+  })();
+  var UPD_FEED = 'https://api.github.com/repos/Chris8929/mujian/releases?per_page=30';
+  var IGNORE_KEY = 'mujian.tv.ignoredUpdate';
+  var U = { phase: 'idle', latest: null, error: '', checkedAt: 0, notified: false, timer: 0 };
+
+  function verCmp(a, b) {
+    var x = String(a || '').replace(/^v/i, '').split(/[.\-+]/), y = String(b || '').replace(/^v/i, '').split(/[.\-+]/);
+    for (var i = 0; i < 3; i++) {
+      var n = parseInt(x[i], 10) || 0, m = parseInt(y[i], 10) || 0;
+      if (n !== m) return n > m ? 1 : -1;
+    }
+    return 0;
+  }
+  function fmtSize(n) {
+    n = Number(n) || 0;
+    if (n >= 1048576) return (n / 1048576).toFixed(1) + ' MB';
+    if (n >= 1024) return Math.round(n / 1024) + ' KB';
+    return n + ' B';
+  }
+  function pickTvUpdate(releases) {
+    if (!Array.isArray(releases)) return null;
+    var re = /^Mujian-([0-9]+(?:\.[0-9]+)+)-android-tv\.apk$/i;
+    var best = null;
+    for (var i = 0; i < releases.length; i++) {
+      var r = releases[i];
+      if (!r || r.draft) continue;
+      var assets = r.assets || [];
+      for (var j = 0; j < assets.length; j++) {
+        var a = assets[j];
+        var m = re.exec((a && a.name) || '');
+        if (!m) continue;
+        var ver = m[1];
+        if (verCmp(ver, TV_VER) <= 0) continue;
+        if (best && verCmp(ver, best.version) <= 0) continue;
+        best = {
+          version: ver, url: a.browser_download_url || '', name: a.name || '', size: a.size || 0,
+          notes: String(r.body || '').trim(), page: r.html_url || '', published: r.published_at || ''
+        };
+      }
+    }
+    return best;
+  }
+  function updHasNews() {
+    return !!(U.latest && U.latest.version && U.latest.version !== lsGet(IGNORE_KEY, ''));
+  }
+  function updRowHtml() {
+    var h = '<div class="tv-set-label">版本与更新 <span class="tv-ver-tag">当前 v' + esc(TV_VER) + '</span></div>';
+    if (U.phase === 'checking') {
+      h += '<div class="tv-upd-line">正在从 GitHub 检查 TV 新版本…</div>';
+    } else if (updHasNews()) {
+      var L = U.latest;
+      h += '<div class="tv-upd-line hot">发现新版本 <strong>v' + esc(L.version) + '</strong>' +
+        (L.published ? ' · ' + esc(String(L.published).slice(0, 10)) + ' 发布' : '') +
+        (L.size ? ' · ' + fmtSize(L.size) : '') + '</div>';
+      var notes = String(L.notes || '').slice(0, 700);
+      h += '<div class="tv-upd-notes">' + (notes ? esc(notes) : '该版本未附带更新说明。') + '</div>';
+    } else if (U.latest) {
+      h += '<div class="tv-upd-line">已忽略 v' + esc(U.latest.version) + ' · 当前 v' + esc(TV_VER) + ' 可继续使用</div>';
+    } else if (U.error) {
+      h += '<div class="tv-upd-line warn">检查失败：' + esc(U.error) + '</div>';
+    } else if (U.checkedAt) {
+      h += '<div class="tv-upd-line">已是最新版本 v' + esc(TV_VER) + '</div>';
+    } else {
+      h += '<div class="tv-upd-line">后台会自动检查更新，也可手动检测。</div>';
+    }
+    h += '<div class="tv-set-btns">' +
+      '<button class="btn primary" data-act="tv-upd-check">' + (U.phase === 'checking' ? '检测中…' : '检查更新') + '</button>' +
+      (updHasNews()
+        ? '<button class="btn" data-act="tv-upd-open">前往下载</button>' +
+          '<button class="btn" data-act="tv-upd-ignore">忽略此版本</button>'
+        : (U.latest ? '<button class="btn" data-act="tv-upd-clearignore">不再忽略</button>' : '')) +
+      '</div><div class="tv-set-hint">仅检测 TV 版安装包（Mujian-*-android-tv.apk），启动后台自动检测、每 2 小时复核，不影响看电视。</div>';
+    return h;
+  }
+  function syncUpdDots() {
+    var on = updHasNews();
+    var els = document.querySelectorAll('.tv-set-btn[data-act="tv-settings"], .tv-menu-headbtns [data-act="tv-settings"]');
+    for (var i = 0; i < els.length; i++) els[i].classList.toggle('tv-upd-has', on);
+  }
+  function refreshUpdUi() {
+    syncUpdDots();
+    if (isSettingsOpen()) {
+      var f = document.querySelector('#tvSettingsHost .tv-focus');
+      openSettings(f && f.dataset && f.dataset.act ? '[data-act="' + f.dataset.act + '"]' : null);
+    }
+  }
+  function checkTvUpdate(manual) {
+    if (U.phase === 'checking') return;
+    U.phase = 'checking'; U.error = '';
+    if (manual) toast('正在检查 TV 新版本…');
+    refreshUpdUi();
+    var feed = window.MUJIAN_TV_UPDATE_FEED; // 自测钩子：可用假 releases 数组替代 GitHub 返回
+    var p = Array.isArray(feed)
+      ? Promise.resolve(feed)
+      : window.Api.getText(UPD_FEED + '&t=' + Date.now()).then(function (t) { return JSON.parse(t); });
+    p.then(function (data) {
+      if (data && !Array.isArray(data)) throw new Error((data && data.message) || '返回数据异常');
+      U.latest = pickTvUpdate(data); U.phase = 'idle'; U.checkedAt = Date.now(); U.error = '';
+      if (updHasNews() && !U.notified && (!S.inTv || S.menuOpen || isSettingsOpen())) {
+        U.notified = true;
+        toast('发现 TV 新版本 v' + U.latest.version + '，可在「设置 → 版本与更新」查看');
+      }
+      refreshUpdUi();
+    }).catch(function (e) {
+      U.phase = 'idle'; U.error = (e && e.message) || '网络异常';
+      if (manual) toast('检查更新失败：' + U.error);
+      refreshUpdUi();
+    });
+  }
+  function startUpdWatch() {
+    if (U.timer) return;
+    setTimeout(function () { checkTvUpdate(false); }, 2500);
+    U.timer = setInterval(function () { checkTvUpdate(false); }, 2 * 3600 * 1000);
+  }
+
   // ---------- 设置弹层 ----------
   function settingsHost() { return hostById('tvSettingsHost'); }
   function settingsHtml() {
@@ -1139,6 +1260,8 @@
       '<button class="btn" data-act="tv-backup-pick">从文件恢复</button>' +
       '<button class="btn" data-act="tv-diag">播放诊断</button></div>' +
       '<div class="tv-set-hint">备份写入应用私有目录，无需存储权限；含信号源、启动优先级、收藏、最近观看与好频道记录。</div></div>' +
+      '<div class="tv-set-cat"><span class="tv-set-cat-tag">版本与更新</span><span class="tv-set-cat-line"></span></div>' +
+      '<div class="tv-set-row">' + updRowHtml() + '</div>' +
       '<div class="tv-set-cat"><span class="tv-set-cat-tag">更新日志</span><span class="tv-set-cat-line"></span></div>' +
       '<div class="tv-set-row"><div class="tv-cl">' + ((window.MujianChangelog && window.MujianChangelog.tvHtml()) || '') + '</div></div>' +
       '<div class="tv-set-btns" style="margin-top:20px">' +
@@ -1934,6 +2057,29 @@
         toast('已清除上次频道记录');
         if (isSettingsOpen()) openSettings('[data-act="tv-settings-clearlast"]');
         break;
+      case 'tv-upd-check':
+        checkTvUpdate(true);
+        break;
+      case 'tv-upd-ignore':
+        if (U.latest) { lsSet(IGNORE_KEY, U.latest.version); U.notified = true; }
+        toast('已忽略 v' + (U.latest ? U.latest.version : '') + '，后续不再提示');
+        refreshUpdUi();
+        focusSel('[data-act="tv-upd-check"]');
+        break;
+      case 'tv-upd-clearignore':
+        lsDel(IGNORE_KEY); U.notified = false;
+        toast('已取消忽略，可继续提示新版本');
+        refreshUpdUi();
+        focusSel('[data-act="tv-upd-check"]');
+        break;
+      case 'tv-upd-open': {
+        var nb = bridge();
+        var u = (U.latest && (U.latest.page || U.latest.url)) || '';
+        if (nb && nb.openUrl && u) {
+          try { nb.openUrl(u); toast('正在打开新版本下载页'); } catch (err) { toast('无法打开浏览器，请在手机或电脑访问 GitHub 下载'); }
+        } else toast('当前环境不支持打开外部链接');
+        break;
+      }
       case 'tv-player-retry':
         if (S.player) startUrl(S.player.ch.urls[S.player.urlIdx]);
         break;
@@ -1982,6 +2128,7 @@
   };
 
   function onAppReady() {
+    startUpdWatch();
     if (S.priority !== 'tv') return;
     if (window.M && window.M.go) window.M.go('tv');
     else enter();

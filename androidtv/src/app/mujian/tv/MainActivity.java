@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -45,7 +46,7 @@ import java.nio.charset.StandardCharsets;
  */
 public class MainActivity extends Activity {
     private static final String START_URL = "file:///android_asset/www/index.html";
-    private static final String TV_VERSION = "2.6.8";
+    private static final String TV_VERSION = "2.6.9";
     private static final int REQ_PICK_FILE = 4242;
     private WebView web;
     private volatile boolean keyPassthrough = false; // true = 输入中，方向键交还 WebView / 输入法
@@ -456,6 +457,25 @@ public class MainActivity extends Activity {
                             if (web != null) web.evaluateJavascript(
                                 "window.__mujianFileResult&&window.__mujianFileResult('" + pendingPickId + "','')", null);
                         }
+                    }
+                }
+            });
+        }
+
+        /** 在电视浏览器打开外部链接（设置 → 版本与更新 → 前往下载） */
+        @JavascriptInterface
+        public void openUrl(final String url) {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    try {
+                        String u = url == null ? "" : url.trim();
+                        if (!u.startsWith("https://") && !u.startsWith("http://")) return;
+                        Intent it = new Intent(Intent.ACTION_VIEW, Uri.parse(u));
+                        it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(it);
+                    } catch (Throwable t) {
+                        if (web != null) web.evaluateJavascript(
+                            "window.M&&M.toast&&M.toast('电视未安装浏览器，请在手机或电脑打开 GitHub 下载新包')", null);
                     }
                 }
             });

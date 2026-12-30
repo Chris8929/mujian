@@ -793,3 +793,27 @@ html.tv .tv-loadtip-dots i:nth-child(3) { animation-delay: .36s; }
   70% { opacity: .22; transform: translateY(0); }
 }
 @keyframes tvLoadTipIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* TV 版后台更新检测：设置入口绿点 + 版本与更新卡片 */
+html.tv .tv-upd-has { position: relative; }
+html.tv .tv-upd-has::after {
+  content: ''; position: absolute; top: -3px; right: -3px;
+  width: 10px; height: 10px; border-radius: 50%;
+  background: #4ade80; border: 2px solid rgba(10, 18, 30, 0.9);
+  box-shadow: 0 0 8px rgba(74, 222, 128, 0.75);
+}
+html.tv .tv-ver-tag {
+  display: inline-block; margin-left: 10px; padding: 2px 10px; border-radius: 999px;
+  font-size: 12.5px; font-weight: 600; color: var(--tv-accent-soft);
+  background: rgba(100, 210, 255, 0.14); border: 1px solid rgba(100, 210, 255, 0.28);
+}
+html.tv .tv-upd-line { font-size: 15px; color: var(--text-3); line-height: 1.5; }
+html.tv .tv-upd-line.hot { color: #7bf0b2; font-size: 16.5px; }
+html.tv .tv-upd-line.hot strong { font-size: 19px; }
+html.tv .tv-upd-line.warn { color: #fca5a5; }
+html.tv .tv-upd-notes {
+  margin-top: 10px; padding: 10px 14px; border-radius: 10px;
+  max-height: 180px; overflow-y: auto; white-space: pre-wrap;
+  font-size: 13.5px; line-height: 1.55; color: rgba(235, 245, 250, 0.78);
+  background: rgba(0, 0, 0, 0.26); border: 1px solid rgba(255, 255, 255, 0.07);
+}
