@@ -9,6 +9,10 @@
 
   var UA = navigator.userAgent || '';
   var IS_TV = /MujianTV/.test(UA);
+  // 独立安卓手机包（app.mujian.phonetv）：手机版极简影视 + TV 版看电视功能
+  // 保留 AND_LITE 手机交互，进入「电视」页时才临时启用 html.tv 电视样式
+  var PHONE_TV = /MujianPhoneTV/.test(UA);
+  if (PHONE_TV) document.documentElement.classList.add('phone-tv');
   // 安卓手机版精简：只留「首页 / 我的」两栏，去掉筛选页、下方搜索页及入口；
   // 顶栏搜索框保留，点开弹出下拉历史记录（TV 版与桌面端不受影响）
   // 手机精简版：Android 手机壳 + iOS 壳（iPhone / iPad，WKWebView 注入 mujianIOS）共用同一套「无详情页、直通播放」界面
@@ -621,7 +625,9 @@
     var plat = updPlatform();
     var re = plat === 'ios'
       ? /^Mujian-([0-9]+(?:\.[0-9]+)+)-ios-unsigned\.ipa$/i
-      : /^Mujian-([0-9]+(?:\.[0-9]+)+)-android\.apk$/i;
+      : (PHONE_TV
+        ? /^Mujian-([0-9]+(?:\.[0-9]+)+)-android-phone-tv\.apk$/i
+        : /^Mujian-([0-9]+(?:\.[0-9]+)+)-android\.apk$/i);
     var best = null;
     for (var i = 0; i < releases.length; i++) {
       var r = releases[i];
@@ -2316,11 +2322,11 @@
   // ---------- 路由与渲染 ----------
   var APP_VERSION = '2.1.9';
   try { if (window.mujianElectron && window.mujianElectron.version) APP_VERSION = window.mujianElectron.version; } catch (e) {}
-  try { var _tv = /MujianTV\/([0-9.]+)/.exec(navigator.userAgent || ''); if (_tv) APP_VERSION = _tv[1]; } catch (e) {}
+  try { var _tv = /Mujian(?:Phone)?TV\/([0-9.]+)/.exec(navigator.userAgent || ''); if (_tv) APP_VERSION = _tv[1]; } catch (e) {}
   try { var _ios = /MujianIOS\/([0-9.]+)/.exec(navigator.userAgent || ''); if (_ios) APP_VERSION = _ios[1]; } catch (e) {}
 
   var SEC_ORDER = AND_LITE ? ['home', 'mine'] : ['home', 'filter', 'search', 'mine'];
-  if (IS_TV) SEC_ORDER.push('tv');
+  if (IS_TV || PHONE_TV) SEC_ORDER.push('tv');
   var secPanes = {};
 
   // 横向滚动标签条位置保持：重绘前记住各条 .chips.scroll 的 scrollLeft，重绘后还原，
@@ -2474,6 +2480,8 @@
     // 离开 TV 栏目：收掉观看态播放器 / 频道菜单 / 确认弹窗，恢复顶栏与页面
     if (section !== 'tv' && window.TvSource && window.TvSource.leave) window.TvSource.leave();
     S.section = section;
+    // 独立手机混合包：只在「电视」栏目启用 html.tv 电视样式，返回影视页立刻恢复手机版布局
+    if (PHONE_TV) document.documentElement.classList.toggle('tv', section === 'tv');
     if (section === 'mine' && UPD.dot) { UPD.dot = false; updDotSync(); }
     if (section === 'filter') ensureFilter();
     if (section === 'search') ensureSearchInit();

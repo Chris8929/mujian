@@ -9,7 +9,8 @@
 (function () {
   'use strict';
 
-  if (!/MujianTV/.test(navigator.userAgent || '')) {
+  var PHONE_TV = /MujianPhoneTV/.test(navigator.userAgent || '');
+  if (!/Mujian(?:Phone)?TV/.test(navigator.userAgent || '')) {
     window.TvSource = {
       render: function () { return ''; }, ensure: function () {}, onAppReady: function () {},
       handle: function () {}, escape: function () { return false; }, remote: function () { return false; },
@@ -743,7 +744,9 @@
           '<button class="btn small" data-act="tv-menu-home">影视首页</button>' +
         '</div>' +
       '</div>' +
-      '<div class="tv-menu-hint">上下键 选择频道 · 左右键 换片源 · 数字键 选台 · 确定 全屏观看 · 长按确定 收藏 · 返回 关闭预览</div>' +
+      '<div class="tv-menu-hint">' + (PHONE_TV
+        ? '点击频道进入全屏观看 · 右上角设置可换信号源 / 优先级 · 全屏可点「上一台 / 下一台 / 频道」'
+        : '上下键 选择频道 · 左右键 换片源 · 数字键 选台 · 确定 全屏观看 · 长按确定 收藏 · 返回 关闭预览') + '</div>' +
       searchRow +
       '<div class="tv-menu-body">' +
         '<div class="tv-menu-left" id="tvMenuList">' + menuListHtml() + '</div>' +
@@ -976,6 +979,8 @@
     else prevStatus('停留 2 秒加载预览…', true);
   }
   function startPreview(idx) {
+    // 手机触屏不需要 2 秒悬停静音预览，不拉流省流量
+    if (PHONE_TV) return;
     var ch = S.channels[idx];
     if (!ch || !ch.urls || !ch.urls.length) return;
     S.prevTimer = 0;
@@ -1087,7 +1092,7 @@
   // 启动后静默检测一次，此后每 2 小时复核；有新版本只在「设置」入口亮绿点 + 设置内静态展示，
   // 全程不弹任何弹窗或 Toast 提醒。设置内可手动「检查更新 / 忽略此版本 / 前往下载」。
   var TV_VER = (function () {
-    var m = /(?:^|\s)MujianTV\/([0-9]+(?:\.[0-9]+)+)/i.exec(navigator.userAgent || '');
+    var m = /(?:^|\s)Mujian(?:Phone)?TV\/([0-9]+(?:\.[0-9]+)+)/i.exec(navigator.userAgent || '');
     return m ? m[1] : '0.0.0';
   })();
   var UPD_FEED = 'https://api.github.com/repos/Chris8929/mujian/releases?per_page=30';
@@ -1193,7 +1198,8 @@
     });
   }
   function startUpdWatch() {
-    if (U.timer) return;
+    // 独立手机混合包复用手机版「我的 → 检查更新」（一键下载安装），不重复启用 TV 后台检测
+    if (PHONE_TV || U.timer) return;
     setTimeout(function () { checkTvUpdate(); }, 2500);
     U.timer = setInterval(function () { checkTvUpdate(); }, 2 * 3600 * 1000);
   }
@@ -1254,8 +1260,12 @@
       '<button class="btn" data-act="tv-backup-pick">从文件恢复</button>' +
       '<button class="btn" data-act="tv-diag">播放诊断</button></div>' +
       '<div class="tv-set-hint">备份写入应用私有目录，无需存储权限；含信号源、启动优先级、收藏、最近观看与好频道记录。</div></div>' +
-      '<div class="tv-set-cat"><span class="tv-set-cat-tag">版本与更新</span><span class="tv-set-cat-line"></span></div>' +
-      '<div class="tv-set-row">' + updRowHtml() + '</div>' +
+      (PHONE_TV
+        ? '<div class="tv-set-cat"><span class="tv-set-cat-tag">版本与更新</span><span class="tv-set-cat-line"></span></div>' +
+          '<div class="tv-set-row"><div class="tv-set-label">当前 v' + esc(TV_VER) + '</div>' +
+          '<div class="tv-upd-line">检查更新与一键升级在「我的 → 检查更新」，有新版本仅亮绿点不弹窗。</div></div>'
+        : '<div class="tv-set-cat"><span class="tv-set-cat-tag">版本与更新</span><span class="tv-set-cat-line"></span></div>' +
+          '<div class="tv-set-row">' + updRowHtml() + '</div>') +
       '<div class="tv-set-cat"><span class="tv-set-cat-tag">更新日志</span><span class="tv-set-cat-line"></span></div>' +
       '<div class="tv-set-row"><div class="tv-cl">' + ((window.MujianChangelog && window.MujianChangelog.tvHtml()) || '') + '</div></div>' +
       '<div class="tv-set-btns" style="margin-top:20px">' +
@@ -1576,6 +1586,12 @@
       '<video id="video" playsinline webkit-playsinline preload="auto" poster="' + BLANK_POSTER + '"></video>' +
       '<div class="player-status" id="playerStatus"></div>' +
       '<div class="tv-osd" id="tvOsd"></div>' +
+      (PHONE_TV ? '<div class="phone-tv-bar">' +
+        '<button class="btn small" data-act="tv-ch-prev">◀ 上一台</button>' +
+        '<button class="btn small primary" data-act="tv-ch-list">▤ 频道</button>' +
+        '<button class="btn small" data-act="tv-ch-next">下一台 ▶</button>' +
+        '<button class="btn small" data-act="tv-player-menu">全部频道</button>' +
+        '</div>' : '') +
       '</div></div>';
     updateStatus();
   }
@@ -2081,6 +2097,12 @@
         break;
       case 'tv-player-menu':
         openMenu(); break;
+      case 'tv-ch-prev':
+        switchChannel(-1); break;
+      case 'tv-ch-next':
+        switchChannel(1); break;
+      case 'tv-ch-list':
+        if (S.sideOpen) closeSide(); else openSide(); break;
       case 'tv-confirm-cancel':
         closeDialog(); break;
       case 'tv-confirm-home':

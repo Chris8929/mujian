@@ -4,6 +4,7 @@ windows/node_modules/
 windows/.build-win/
 windows/.build-tools/
 android/build/
+android-phone-tv/build/
 androidtv/build/
 android/assets/
 macos/.build/
