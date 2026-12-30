@@ -2313,7 +2313,7 @@
   }
 
   // ---------- 路由与渲染 ----------
-  var APP_VERSION = '2.1.6';
+  var APP_VERSION = '2.1.7';
   try { if (window.mujianElectron && window.mujianElectron.version) APP_VERSION = window.mujianElectron.version; } catch (e) {}
   try { var _tv = /MujianTV\/([0-9.]+)/.exec(navigator.userAgent || ''); if (_tv) APP_VERSION = _tv[1]; } catch (e) {}
   try { var _ios = /MujianIOS\/([0-9.]+)/.exec(navigator.userAgent || ''); if (_ios) APP_VERSION = _ios[1]; } catch (e) {}
