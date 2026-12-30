@@ -259,6 +259,8 @@ a { color: var(--accent); text-decoration: none; }
 .player-panel .pline .lb { flex: 0 0 auto; font-size: 12px; color: var(--text-3); }
 .player-panel .pline .chips { flex: 1; }
 .player-panel .chip { padding: 5px 12px; font-size: 12.5px; }
+/* 播放器选集条：默认保持单行横滚（其它端行为不变）；Windows 侧栏版在 side.css 里改折行 + 纵向滚 */
+.player-panel .ep-chips { flex-wrap: nowrap; overflow-x: auto; }
 
 /* ---------- 搜索页 ---------- */
 .search-big { display: flex; gap: 10px; margin-bottom: 20px; }

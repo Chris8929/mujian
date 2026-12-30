@@ -6,7 +6,7 @@
 set -euo pipefail
 ROOT="${0:A:h}"
 REPO="${ROOT:h}"
-VERSION="2.1.1"
+VERSION="2.2.0"
 EL_VERSION="37.10.3"
 DIST="$REPO/../dist"
 OUT_ZIP="$DIST/幕间-$VERSION-windows-x64.zip"
@@ -39,7 +39,10 @@ printf 'window.MUJIAN_CONFIG = { appKey: "%s" };\n' "$KEY" > "$WORK/app/resource
 
 # 改 exe 图标与版本信息（resedit，纯 JS，不需要 Wine）
 if [ ! -d "$ROOT/.build-tools/node_modules/resedit" ]; then
-  mkdir -p "$ROOT/.build-tools"; ( cd "$ROOT/.build-tools" && npm init -y >/dev/null 2>&1 && npm install resedit@2 --no-audit --no-fund >/dev/null )
+  # 显式写 package.json：npm init -y 在 . 开头的目录里会因包名非法静默失败，装到上层 node_modules
+  mkdir -p "$ROOT/.build-tools"
+  printf '{"name":"mujian-build-tools","private":true}\n' > "$ROOT/.build-tools/package.json"
+  ( cd "$ROOT/.build-tools" && npm install resedit@2 --no-audit --no-fund )
 fi
 cp "$ROOT/tools/patch-exe.mjs" "$ROOT/.build-tools/patch-exe.mjs"
 ( cd "$ROOT/.build-tools" && node patch-exe.mjs "$WORK/app/幕间.exe" "$ROOT/icon.ico" )

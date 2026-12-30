@@ -4,7 +4,7 @@
  */
 const { contextBridge, ipcRenderer } = require('electron');
 
-let version = '2.1.1';
+let version = '2.2.0';
 for (const a of process.argv) {
   if (a.indexOf('--mujian-version=') === 0) version = a.slice('--mujian-version='.length);
 }

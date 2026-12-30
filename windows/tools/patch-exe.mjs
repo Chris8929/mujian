@@ -29,11 +29,11 @@ if (vis.length) {
     LegalCopyright: 'MIT License',
     OriginalFilename: '幕间.exe',
     InternalName: 'MuJian',
-    FileVersion: '2.1.1',
-    ProductVersion: '2.1.1',
+    FileVersion: '2.2.0',
+    ProductVersion: '2.2.0',
   });
-  vi.setFileVersion(2, 1, 1, 5);
-  vi.setProductVersion(2, 1, 1, 5);
+  vi.setFileVersion(2, 2, 0, 6);
+  vi.setProductVersion(2, 2, 0, 6);
   vi.outputToResourceEntries(res.entries);
 }
 res.outputResource(pe);

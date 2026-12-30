@@ -27,6 +27,14 @@
     }
   })();
 
+  // Windows 侧栏版：Electron 桌面壳（Windows 包）生效；Android 手机 / TV / 普通浏览器不触发
+  // 播放时进入左右分栏（左固定播放器 + 右 372px「边看边找」），样式全部在 side.css（html.win-side 前缀）
+  var WIN_SIDE = !!(window.mujianElectron) && !IS_TV;
+  (function applyWinSide() {
+    if (!WIN_SIDE) return;
+    document.documentElement.classList.add('win-side');
+  })();
+
   function esc(s) {
     return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -85,12 +93,12 @@
     if (parts.length >= 2) return parts[0] + ' · ' + parts[1];
     return v.flags || '';
   }
-  function cardHtml(v, extra) {
+  function cardHtml(v, extra, act) {
     var cv = cover(v), ct = cornerText(v), sc = v.score ? String(v.score) : '';
     var rm = extra === 'fav'
       ? '<button class="fav-remove" data-act="fav-remove" data-id="' + attr(v.vodId) + '">取消收藏</button>'
       : (extra === 'hist' ? '<button class="fav-remove" data-act="hist-remove" data-id="' + attr(v.vodId) + '">移出</button>' : '');
-    return '<div class="card" data-act="card" data-id="' + attr(v.vodId) + '" data-cov="' + attr(cv) + '">' +
+    return '<div class="card" data-act="' + attr(act || 'card') + '" data-id="' + attr(v.vodId) + '" data-cov="' + attr(cv) + '">' +
       '<div class="poster"><div class="ph">▶</div>' +
       (cv ? '<img loading="lazy" src="' + attr(cv) + '" alt="" onerror="this.style.display=\'none\'">' : '') +
       (ct ? '<span class="corner">' + esc(ct) + '</span>' : '') +
@@ -388,6 +396,8 @@
   function submitSearch(raw) {
     var kw = String(raw || '').trim();
     if (!kw) return;
+    // Windows 侧栏版：播放中提交顶栏搜索 = 结束播放并进搜索页
+    if (WIN_SIDE && S.player) { closePlayer(); sbCancelScroll(); }
     if (S.section !== 'search') S._searchFrom = S.section;
     S.section = 'search';
     S.search.field = kw; S.search.keyword = kw; S.search.searched = true;
@@ -582,12 +592,30 @@
     });
   }
   function isFav(id) { return S.favorites.some(function (v) { return v.vodId === id; }); }
+  // 收藏 / 取消收藏（主详情与侧栏详情共用）；返回切换后的收藏状态
+  function toggleFavorite(v) {
+    if (!v || !v.vodId) return false;
+    var fav;
+    if (isFav(v.vodId)) {
+      S.favorites = S.favorites.filter(function (x) { return x.vodId !== v.vodId; });
+      fav = false;
+      toast('已取消收藏');
+    } else {
+      S.favorites = [{ vodId: v.vodId, vodName: v.vodName, coverImg: v.coverImg || null, score: v.score || null, remark: v.updateRemark || null, flags: [v.year, v.areaName].filter(Boolean).join(' / ') }].concat(S.favorites).slice(0, 200);
+      fav = true;
+      toast('已收藏');
+    }
+    save(KEY.favorites, S.favorites);
+    return fav;
+  }
   function renderDetailHost() {
     var d = S.detail;
     var host = $('#detailHost');
     if (!host) return;
     // 安卓手机版取消了详情页：任何情况下都不渲染详情浮层
     if (AND_LITE) { host.innerHTML = ''; return; }
+    // Windows 侧栏版：播放中收起详情浮层，不显示任何详情遮罩
+    if (WIN_SIDE && document.documentElement.classList.contains('side-playing')) { host.innerHTML = ''; return; }
     if (!d.vodId) { host.innerHTML = ''; return; }
     var h = '<div class="sheet-mask" data-act="detail-mask"><div class="sheet" data-stop="1">';
     if (d.loading) {
@@ -660,13 +688,23 @@
   var ppPending = null, ppPendingTimer = null;
 
   function closePlayer() {
+    var wasSide = WIN_SIDE && document.documentElement.classList.contains('side-playing');
     playToken++;
     if (S.player) recordHistory(S.player.vod);
     S.player = null;
     destroyHls();
     if (AND_LITE) ppTeardown();
     if (IS_TV) tpTeardown();
+    if (WIN_SIDE) sbTeardown();
     var host = $('#playerHost'); if (host) host.innerHTML = '';
+    if (wasSide) {
+      // 退出侧栏分栏：回到主界面原栏目，详情浮层保持关闭，恢复进入播放前的主列表滚动位置
+      document.documentElement.classList.remove('side-playing');
+      renderDetailHost();
+      var y = SB.mainScroll || 0;
+      var tok = ++SB.scrollTok;
+      requestAnimationFrame(function () { if (SB.scrollTok === tok) window.scrollTo(0, y); });
+    }
   }
   function destroyHls() {
     if (hlsInstance) { try { hlsInstance.destroy(); } catch (e) {} hlsInstance = null; }
@@ -688,6 +726,7 @@
       lines: lines, lineIdx: lineIdx, epIdx: epIdx || 0,
       status: '正在解析播放地址…', error: null, refIdx: 0, token: ++playToken
     };
+    if (WIN_SIDE) sbEnterPlayback();
     renderPlayerHost();
     resolveAndPlay();
   }
@@ -1261,6 +1300,404 @@
   window.__mujianTvPlayerKey = tpHudKey;
   window.__mujianTvPlayerBack = tpPlayerBack;
 
+  // ---------- Windows 侧栏版：播放时右侧「边看边找」栏（推荐 / 频道 / 搜索 / 侧栏详情 / 直接换片） ----------
+  // 状态独立于 S（不写 S.detail / S.search / S.channel），只在本栏内流转；仅 WIN_SIDE 生效
+  var SB = {
+    view: 'list',                 // 'list' | 'detail'
+    tab: 0,                       // 0 = 推荐；>0 = channelId
+    channel: {},                  // cid -> { inited, loading, loadingMore, children, childId, sort, items, nextVal, hasNext, error }
+    search: { active: false, field: '', keyword: '', items: [], pageNo: 1, hasNext: false, loading: false, loadingMore: false, error: null },
+    detail: { vodId: 0, data: null, loading: false, error: null, lineIdx: 0, epIdx: 0, introOpen: false, cover: '' },
+    scroll: {},                   // 'list:<tab>' / 'search:<kw>' / 'detail' -> scrollTop
+    reqSeq: {},                   // 每类请求序号，过期响应丢弃
+    mainScroll: 0,                // 进入播放前主列表滚动位置
+    scrollTok: 0                  // 退出播放后恢复滚动的令牌（切栏目时作废）
+  };
+
+  function sbResetAll() {
+    SB.view = 'list'; SB.tab = 0; SB.channel = {};
+    SB.search = { active: false, field: '', keyword: '', items: [], pageNo: 1, hasNext: false, loading: false, loadingMore: false, error: null };
+    SB.detail = { vodId: 0, data: null, loading: false, error: null, lineIdx: 0, epIdx: 0, introOpen: false, cover: '' };
+    SB.scroll = {}; SB.reqSeq = {};
+  }
+  function sbTeardown() { sbResetAll(); }
+  function sbCancelScroll() { SB.scrollTok = (SB.scrollTok || 0) + 1; }
+
+  // 进入播放：记主列表滚动位置、收起主详情浮层（清空 S.detail 与 #detailHost 残留遮罩）、右栏回推荐
+  function sbEnterPlayback() {
+    SB.mainScroll = window.scrollY || 0;
+    S.detail.vodId = 0; S.detail.data = null; S.detail.cover = '';
+    renderDetailHost();
+    sbResetAll();
+    document.documentElement.classList.add('side-playing');
+  }
+
+  // 换片：构造与 openPlayer 同形的 S.player，左栏重建并解析播放，右栏回列表（保留原 tab / 已加载项 / 滚动位置）
+  function sbPlay(v, lineIdx, epIdx) {
+    if (!v) return;
+    var lines = v.playerList || [];
+    var line = lines[lineIdx];
+    if (!line || !(line.epList || []).length) { toast('该线路暂无可播剧集'); return; }
+    var cov = v.coverImg || SB.detail.cover || null;
+    var old = S.player;
+    if (old) { recordHistory(old.vod); destroyHls(); }
+    S.player = {
+      vod: { vodId: v.vodId, vodName: v.vodName, coverImg: cov, score: v.score || null, remark: v.updateRemark || null, flags: [v.year, v.areaName].filter(Boolean).join(' / ') },
+      lines: lines, lineIdx: lineIdx, epIdx: epIdx || 0,
+      status: '正在解析播放地址…', error: null, refIdx: 0, token: ++playToken
+    };
+    SB.view = 'list';
+    SB.reqSeq.detail = (SB.reqSeq.detail || 0) + 1;
+    SB.detail = { vodId: 0, data: null, loading: false, error: null, lineIdx: 0, epIdx: 0, introOpen: false, cover: '' };
+    renderPlayerHost();
+    resolveAndPlay();
+  }
+
+  function sbPlayerHtml(p) {
+    var line = currentLine(), ep = currentEp();
+    var sub = [ep && ep.epName, p.resName].filter(Boolean).join(' · ');
+    return '<div class="sw-root">' +
+      '<div class="sw-left">' +
+        '<div class="player">' +
+          '<div class="player-head"><button class="back" data-act="player-back">‹ 返回</button>' +
+            '<div class="pt" id="playerTitle">' + esc(p.vod.vodName) + '<small id="playerSub">' + esc(sub) + '</small></div></div>' +
+          '<div class="player-stage" id="playerStage">' +
+            '<video id="video" controls playsinline webkit-playsinline preload="auto"></video>' +
+            '<div class="player-status" id="playerStatus"></div>' +
+          '</div>' +
+          '<div class="player-panel" id="playerPanel">' + playerPanelHtml(p) + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<aside class="sw-right" id="sideBrowse"></aside>' +
+      '</div>';
+  }
+
+  function sbScrollKey() {
+    if (SB.view === 'detail') return 'detail';
+    if (SB.search.active) return 'search:' + SB.search.keyword;
+    return 'list:' + SB.tab;
+  }
+  // 重绘右栏：先按旧的滚动 key 记下当前位置，换内容后恢复到新 key 记下的位置
+  function sbPaint() {
+    var el = document.getElementById('sideBrowse');
+    if (!el) return;
+    var prev = el.__skey;
+    if (prev) SB.scroll[prev] = el.scrollTop;
+    var key = sbScrollKey();
+    el.__skey = key;
+    el.innerHTML = sbRender();
+    el.scrollTop = SB.scroll[key] || 0;
+    sbAfterRender();
+  }
+  function sbCardHtml(v) { return cardHtml(v, undefined, 'sb-card'); }
+  function sbGridHtml(list) {
+    return '<div class="sb-grid">' + list.map(function (v) { return sbCardHtml(v); }).join('') + '</div>';
+  }
+  function sbIntroText(s) {
+    return String(s || '').replace(/&nbsp;/g, ' ').replace(/nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').trim();
+  }
+
+  function sbRender() {
+    if (SB.view === 'detail') return sbDetailHtml();
+    var h = sbHeaderHtml();
+    if (SB.search.active) return h + sbSearchHtml();
+    return h + sbTabsHtml() + sbListHtml();
+  }
+
+  function sbHeaderHtml() {
+    var q = SB.search.active ? SB.search.keyword : SB.search.field;
+    var showClear = !!(SB.search.field || SB.search.active);
+    return '<div class="sb-head">' +
+      '<div class="sb-head-row"><b class="sb-title">边看边找</b><span class="sb-hint">点影片看详情，播放即换片</span></div>' +
+      '<div class="sb-search"><span class="sb-ico">⌕</span>' +
+        '<input id="sbSearch" type="search" placeholder="搜影片、演员…" value="' + attr(q) + '" autocomplete="off">' +
+        '<button class="sb-clear' + (showClear ? '' : ' hidden') + '" data-act="sb-clear" aria-label="清空搜索">✕</button>' +
+      '</div></div>';
+  }
+
+  function sbTabsHtml() {
+    var h = '<div class="sb-chips sb-tabs">' +
+      '<button class="sb-chip' + (SB.tab === 0 ? ' on' : '') + '" data-act="sb-tab" data-id="0">推荐</button>';
+    (S.channels || []).forEach(function (c) {
+      h += '<button class="sb-chip' + (SB.tab === c.channelId ? ' on' : '') + '" data-act="sb-tab" data-id="' + attr(c.channelId) + '">' + esc(c.channelName) + '</button>';
+    });
+    return h + '</div>';
+  }
+
+  function sbListHtml() {
+    if (SB.tab === 0) {
+      var hot = (S.hot && S.hot.hotVodList) || [];
+      if (!hot.length) {
+        return '<div class="sb-body"><div class="sb-state">' + (S.homeLoading ? loadingHtml('正在加载推荐…') : '暂无推荐内容，试试搜索或切换到其他分类') + '</div></div>';
+      }
+      return '<div class="sb-body"><div class="sb-sec-t">热门推荐</div>' + sbGridHtml(hot) + '</div>';
+    }
+    var cid = SB.tab;
+    var m = SB.channel[cid];
+    if (!m || (!m.inited && !m.loading)) sbLoadChannel(cid, true, true);
+    m = SB.channel[cid];
+    if (!m) return '<div class="sb-body">' + loadingHtml('正在加载…') + '</div>';
+    var h = '<div class="sb-body">';
+    if ((m.children || []).length) {
+      h += '<div class="sb-chips sb-sub">' +
+        '<button class="sb-chip sm' + (!m.childId ? ' on' : '') + '" data-act="sb-child" data-id="0">全部</button>' +
+        m.children.map(function (c) {
+          return '<button class="sb-chip sm' + (m.childId === c.channelId ? ' on' : '') + '" data-act="sb-child" data-id="' + attr(c.channelId) + '">' + esc(c.channelName) + '</button>';
+        }).join('') + '</div>';
+    }
+    h += '<div class="sb-chips sb-sub">' +
+      [[1, '最新'], [2, '人气'], [3, '评分'], [4, '热搜']].map(function (x) {
+        return '<button class="sb-chip sm' + (m.sort === x[0] ? ' on' : '') + '" data-act="sb-sort" data-id="' + x[0] + '">' + x[1] + '</button>';
+      }).join('') + '</div>';
+    if (m.loading && !m.items.length) {
+      h += loadingHtml('正在加载…');
+    } else if (m.error && !m.items.length) {
+      h += errorHtml(m.error, 'sb-retry-ch');
+    } else if (!m.items.length) {
+      h += '<div class="sb-state">这个分类暂时没有内容</div>';
+    } else {
+      h += sbGridHtml(m.items);
+      if (m.loadingMore) h += loadingHtml('加载更多…');
+      else if (m.error) h += '<div class="sb-more"><button class="sb-link" data-act="sb-more">加载失败，点击重试</button></div>';
+      else if (m.hasNext) h += '<div class="sb-more"><button class="btn small" data-act="sb-more">加载更多</button></div>';
+      else h += '<div class="sb-end">已经到底啦</div>';
+    }
+    return h + '</div>';
+  }
+
+  function sbSearchHtml() {
+    var s = SB.search;
+    var h = '<div class="sb-body"><div class="sb-sec-t"><span class="sb-kw">“' + esc(s.keyword) + '”的结果</span>' + (s.items.length ? '<span class="sb-cnt">' + s.items.length + ' 部</span>' : '') + '</div>';
+    if (s.loading && !s.items.length) {
+      h += loadingHtml('正在搜索…');
+    } else if (s.error && !s.items.length) {
+      h += errorHtml(s.error, 'sb-retry-search');
+    } else if (!s.items.length) {
+      h += '<div class="sb-state">没有找到相关影片，换个关键词试试</div>';
+    } else {
+      h += sbGridHtml(s.items);
+      if (s.loadingMore) h += loadingHtml('加载更多…');
+      else if (s.error) h += '<div class="sb-more"><button class="sb-link" data-act="sb-search-more">加载失败，点击重试</button></div>';
+      else if (s.hasNext) h += '<div class="sb-more"><button class="btn small" data-act="sb-search-more">加载更多</button></div>';
+      else h += '<div class="sb-end">已经到底啦</div>';
+    }
+    return h + '</div>';
+  }
+
+  function sbDetailHtml() {
+    var d = SB.detail;
+    var h = '<div class="sb-detail-head"><button class="sb-back" data-act="sb-back">‹ 返回列表</button><span class="sb-hint">换片</span></div>';
+    if (d.loading || (!d.data && !d.error)) {
+      return h + '<div class="sb-detail">' + loadingHtml('正在加载影片信息…') + '</div>';
+    }
+    if (d.error || !d.data) {
+      return h + '<div class="sb-detail">' + errorHtml(d.error || '加载失败', 'sb-detail-retry') +
+        '<div style="text-align:center"><button class="btn small" data-act="sb-back">返回列表</button></div></div>';
+    }
+    var v = d.data;
+    var lines = v.playerList || [];
+    if (d.lineIdx >= lines.length) d.lineIdx = 0;
+    var line = lines[d.lineIdx];
+    var eps = (line && line.epList) || [];
+    if (d.epIdx >= eps.length) d.epIdx = 0;
+    var cov = v.coverImg || d.cover || '';
+    var fav = isFav(v.vodId);
+    var intro = sbIntroText(v.intro);
+    h += '<div class="sb-detail">';
+    h += '<div class="sb-dtop"><div class="sb-poster">' + (cov ? '<img src="' + attr(cov) + '" alt="" onerror="this.style.display=\'none\'">' : '') + '</div><div class="sb-dinfo">';
+    h += '<div class="sb-dname">' + esc(v.vodName || '') + '</div><div class="sb-dmeta">';
+    if (v.score) h += '<span class="sb-score">★ ' + esc(v.score) + '</span>';
+    if (v.year) h += '<span class="pill mint">' + esc(v.year) + '</span>';
+    if (v.areaName) h += '<span class="pill">' + esc(v.areaName) + '</span>';
+    h += '</div>';
+    if (v.updateRemark) h += '<div class="sb-remark">' + esc(v.updateRemark) + '</div>';
+    h += '<button class="btn small sb-fav" data-act="sb-fav">' + (fav ? '♥ 已收藏' : '♡ 收藏') + '</button>';
+    h += '</div></div>';
+    if (intro) {
+      h += '<div class="sb-intro' + (d.introOpen ? '' : ' clamp') + '">' + esc(intro) + '</div>';
+      if (intro.length > 80) h += '<button class="sb-link" data-act="sb-intro">' + (d.introOpen ? '收起' : '展开全部') + '</button>';
+    }
+    h += '<div class="sb-sep"></div>';
+    if (!lines.length) {
+      h += '<div class="sb-note">暂时没有可用播放源，请稍后再试</div>';
+    } else if (line) {
+      if (lines.length > 1) {
+        h += '<div class="sb-lab">线路</div><div class="sb-chips sb-lines">' + lines.map(function (l, i) {
+          var n = l.totalEpCount || ((l.epList || []).length);
+          var title = (l.playerName || ('线路' + (i + 1))) + (n > 1 ? ' · ' + n + '集' : '');
+          return '<button class="sb-chip sm' + (i === d.lineIdx ? ' on' : '') + '" data-act="sb-line" data-i="' + i + '">' + esc(title) + '</button>';
+        }).join('') + '</div>';
+      }
+      h += '<div class="sb-lab">' + (eps.length > 1 ? '选集 · 共 ' + eps.length + ' 集' : '播放') + '</div>';
+      if (eps.length) {
+        if (eps.length > 1) {
+          h += '<div class="sb-ep-grid">' + eps.map(function (e, i) {
+            return '<button class="sb-ep' + (i === d.epIdx ? ' on' : '') + '" data-act="sb-ep" data-i="' + i + '">' + esc(e.epName || ('第' + (i + 1) + '集')) + '</button>';
+          }).join('') + '</div>';
+        }
+        var curEp = eps[d.epIdx] || eps[0];
+        var epName = (curEp && curEp.epName) || ('第' + (d.epIdx + 1) + '集');
+        h += '<button class="btn primary sb-go" data-act="sb-go">▶ 播放 ' + esc(epName) + '</button>';
+        if (eps.length > 1) h += '<div class="sb-note">点击选集或播放按钮，左侧画面立即切换；本片继续在左侧播放。</div>';
+      } else {
+        h += '<button class="btn primary sb-go" disabled>▶ 播放</button><div class="sb-note">该线路暂无剧集，换一条线路试试</div>';
+      }
+    }
+    return h + '</div>';
+  }
+
+  function sbAfterRender() {
+    var el = document.getElementById('sideBrowse');
+    if (!el) return;
+    el.onscroll = sbOnScroll;
+    var inp = document.getElementById('sbSearch');
+    if (!inp) return;
+    inp.onkeydown = function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); sbSubmitSearch(inp.value); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); sbEscSearch(); }
+    };
+    inp.oninput = function () {
+      SB.search.field = inp.value;
+      var btn = el.querySelector('.sb-clear');
+      if (btn) btn.classList.toggle('hidden', !(inp.value || SB.search.active));
+      if (SB.search.active && !inp.value.trim()) sbClearSearch();
+    };
+  }
+  function sbEscSearch() {
+    var inp = document.getElementById('sbSearch');
+    if (SB.search.active || (inp && inp.value)) sbClearSearch();
+    else if (inp) inp.blur();
+  }
+  function sbOnScroll() {
+    var el = document.getElementById('sideBrowse');
+    if (!el || SB.view !== 'list') return;
+    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 120) sbLoadMoreIfNeeded();
+  }
+  function sbLoadMoreIfNeeded() {
+    if (SB.view !== 'list') return;
+    if (SB.search.active) {
+      var s = SB.search;
+      if (s.hasNext && !s.loading && !s.loadingMore && !s.error) sbFetchSearch(false);
+      return;
+    }
+    if (SB.tab === 0) return;
+    var m = SB.channel[SB.tab];
+    if (m && m.hasNext && !m.loading && !m.loadingMore && !m.error) sbLoadChannel(SB.tab, false);
+  }
+
+  function sbLoadChannel(cid, reset, silent) {
+    var m = SB.channel[cid];
+    if (!m) { m = SB.channel[cid] = { inited: false, loading: false, loadingMore: false, children: [], childId: 0, sort: 2, items: [], nextVal: '', hasNext: false, error: null }; }
+    if (reset) { if (m.loading) return; }
+    else if (m.loading || m.loadingMore) return;
+    if (reset) { m.inited = true; m.loading = true; m.loadingMore = false; m.items = []; m.nextVal = ''; m.hasNext = false; m.error = null; }
+    else { m.loadingMore = true; m.error = null; }
+    var key = 'ch' + cid;
+    var seq = (SB.reqSeq[key] = (SB.reqSeq[key] || 0) + 1);
+    var tasks = [];
+    if (reset && !m.children.length) {
+      tasks.push(Api.childList(cid).then(function (d) {
+        if (seq === SB.reqSeq[key]) m.children = (d && d.childChannelList) || [];
+      }).catch(function () {}));
+    }
+    var conds = [{ filerName: 'channelId', filerValue: String(cid) }];
+    if (m.childId) conds.push({ filerName: 'childChannelId', filerValue: String(m.childId) });
+    tasks.push(Api.queryNow(conds, m.sort, reset ? '' : m.nextVal, 21).then(function (p) {
+      if (seq !== SB.reqSeq[key]) return;
+      var items = (p && p.items) || [];
+      if (reset) m.items = items; else { dedupeAppend(m.items, items); if (!items.length) m.hasNext = false; }
+      m.nextVal = (p && p.nextVal) || '';
+      m.hasNext = !!(p && p.hasNext) && !(reset === false && !items.length);
+      m.error = null;
+    }).catch(function (e) {
+      if (seq !== SB.reqSeq[key]) return;
+      var msg = (e && e.message) || '加载失败';
+      // 服务端对空结果用 result:false +「没有找到相关内容」表示，按空列表处理而非报错
+      if (msg.indexOf('没有找到') >= 0) { m.error = null; m.hasNext = false; return; }
+      m.error = msg;
+    }));
+    if (reset && !silent) sbPaint();
+    Promise.all(tasks).then(function () {
+      if (seq !== SB.reqSeq[key]) return;
+      m.loading = false; m.loadingMore = false;
+      if (SB.view === 'list' && !SB.search.active && SB.tab === cid) sbPaint();
+    });
+  }
+
+  function sbResetSearch() {
+    SB.reqSeq.search = (SB.reqSeq.search || 0) + 1;
+    SB.search = { active: false, field: '', keyword: '', items: [], pageNo: 1, hasNext: false, loading: false, loadingMore: false, error: null };
+  }
+  function sbClearSearch() {
+    sbResetSearch();
+    SB.tab = 0;
+    sbPaint();
+  }
+  function sbSubmitSearch(raw) {
+    var kw = String(raw || '').trim();
+    if (!kw) { sbClearSearch(); return; }
+    var s = SB.search;
+    s.active = true; s.field = kw; s.keyword = kw;
+    addSearchHistory(kw);
+    sbFetchSearch(true);
+  }
+  function sbFetchSearch(reset) {
+    var s = SB.search;
+    if (reset) { s.loading = true; s.loadingMore = false; s.error = null; s.items = []; s.pageNo = 1; s.hasNext = false; }
+    else {
+      if (s.loading || s.loadingMore || !s.hasNext) return;
+      s.loadingMore = true; s.error = null;
+    }
+    var seq = (SB.reqSeq.search = (SB.reqSeq.search || 0) + 1);
+    var kw = s.keyword;
+    if (SB.view === 'list' && s.active) sbPaint();
+    Api.search(kw, s.pageNo, 21).then(function (p) {
+      if (seq !== SB.reqSeq.search) return;
+      var items = (p && p.items) || [];
+      if (reset) s.items = items; else { dedupeAppend(s.items, items); if (!items.length) s.hasNext = false; }
+      s.hasNext = !!(p && p.hasNext) && !(!reset && !items.length);
+      s.pageNo += 1;
+      s.error = null;
+    }).catch(function (e) {
+      if (seq !== SB.reqSeq.search) return;
+      var msg = (e && e.message) || '加载失败';
+      // 服务端对空结果用 result:false +「没有找到相关内容」表示，按空结果处理（显示「没有找到相关影片」）
+      if (msg.indexOf('没有找到') >= 0) { s.items = []; s.hasNext = false; s.error = null; return; }
+      s.error = msg;
+    }).then(function () {
+      if (seq !== SB.reqSeq.search) return;
+      s.loading = false; s.loadingMore = false;
+      if (SB.view === 'list' && SB.search.active) sbPaint();
+    });
+  }
+
+  function sbOpenDetail(vodId, coverUrl) {
+    var d = SB.detail;
+    var same = SB.view === 'detail' && d.vodId === vodId;
+    var keepCov = (d.vodId === vodId && d.cover) ? d.cover : '';
+    SB.view = 'detail';
+    SB.detail = { vodId: vodId, data: null, loading: true, error: null, lineIdx: 0, epIdx: 0, introOpen: false, cover: coverUrl || keepCov };
+    if (!same) SB.scroll.detail = 0;
+    var seq = (SB.reqSeq.detail = (SB.reqSeq.detail || 0) + 1);
+    sbPaint();
+    Api.vodDetail(vodId).then(function (data) {
+      if (seq !== SB.reqSeq.detail || SB.view !== 'detail' || SB.detail.vodId !== vodId) return;
+      SB.detail.data = data; SB.detail.loading = false;
+      if (data && data.coverImg) SB.detail.cover = data.coverImg;
+      sbPaint();
+    }).catch(function (e) {
+      if (seq !== SB.reqSeq.detail || SB.view !== 'detail' || SB.detail.vodId !== vodId) return;
+      SB.detail.loading = false; SB.detail.error = e.message || '加载失败';
+      sbPaint();
+    });
+  }
+  function sbBackList() {
+    SB.reqSeq.detail = (SB.reqSeq.detail || 0) + 1;
+    SB.view = 'list';
+    SB.detail = { vodId: 0, data: null, loading: false, error: null, lineIdx: 0, epIdx: 0, introOpen: false, cover: '' };
+    sbPaint();
+  }
+
   // 电视版点播播放器 DOM：整屏主画面（视频 + 封面缓冲底图 + 状态）+ 控制层（片名 / 暂停键 / 底部选项）+ 选择面板
   function tvPlayerHtml(p) {
     var line = currentLine(), ep = currentEp();
@@ -1312,6 +1749,13 @@
     }
     if (AND_LITE) { host.innerHTML = phonePlayerHtml(p); ppAfterRender(); updatePlayerStatus(); return; }
     if (IS_TV) { host.innerHTML = tvPlayerHtml(p); tpAfterRender(); updatePlayerStatus(); return; }
+    if (WIN_SIDE) {
+      document.documentElement.classList.add('side-playing');
+      host.innerHTML = sbPlayerHtml(p);
+      updatePlayerStatus();
+      sbPaint();
+      return;
+    }
     var line = currentLine(), ep = currentEp();
     var sub = [ep && ep.epName, p.resName].filter(Boolean).join(' · ');
     var h = '<div class="player">' +
@@ -1341,7 +1785,7 @@
         }).join('') + '</div></div>';
     }
     if (eps.length) {
-      h += '<div class="pline"><span class="lb">选集</span><div class="chips" style="flex-wrap:nowrap;overflow-x:auto">' +
+      h += '<div class="pline"><span class="lb">选集</span><div class="chips ep-chips">' +
         eps.map(function (e, i) {
           return '<button class="chip' + (i === p.epIdx ? ' on' : '') + '" data-act="pep" data-i="' + i + '">' + esc(e.epName || ('第' + (i + 1) + '集')) + '</button>';
         }).join('') + '</div></div>';
@@ -1610,7 +2054,11 @@
 
   function go(section) {
     if (AND_LITE && (section === 'filter' || section === 'search')) section = 'home';
+    // Windows 侧栏版：播放中点顶栏导航 = 结束播放并切到目标栏目（当前就是首页时回首页原位置）
+    var wasPlaying = false;
+    if (WIN_SIDE && S.player) { wasPlaying = true; closePlayer(); }
     if (S.section === 'home' && section === 'home') { render(); return; }
+    if (wasPlaying) sbCancelScroll();
     // 离开 TV 栏目：收掉观看态播放器 / 频道菜单 / 确认弹窗，恢复顶栏与页面
     if (section !== 'tv' && window.TvSource && window.TvSource.leave) window.TvSource.leave();
     S.section = section;
@@ -1751,12 +2199,7 @@
       case 'detail-play': openPlayer(S.detail.lineIdx, 0); break;
       case 'detail-fav': {
         var dv = S.detail.data; if (!dv) break;
-        if (isFav(dv.vodId)) { S.favorites = S.favorites.filter(function (v) { return v.vodId !== dv.vodId; }); toast('已取消收藏'); }
-        else {
-          S.favorites = [{ vodId: dv.vodId, vodName: dv.vodName, coverImg: dv.coverImg || null, score: dv.score || null, remark: dv.updateRemark || null, flags: [dv.year, dv.areaName].filter(Boolean).join(' / ') }].concat(S.favorites).slice(0, 200);
-          toast('已收藏');
-        }
-        save(KEY.favorites, S.favorites); renderDetailHost(); break;
+        toggleFavorite(dv); renderDetailHost(); break;
       }
       case 'guess-more': loadGuesses(true); break;
       case 'play': openPlayer(parseInt(t.dataset.line, 10) || 0, parseInt(t.dataset.ep, 10) || 0); break;
@@ -1764,6 +2207,48 @@
       case 'pline': switchPlayerLine(parseInt(t.dataset.i, 10) || 0); ppAfterPick(); tpAfterPick(); break;
       case 'pep': switchPlayerEp(parseInt(t.dataset.i, 10) || 0); ppAfterPick(); tpAfterPick(); break;
       case 'pres': switchPlayerRes(parseInt(t.dataset.i, 10) || 0); ppAfterPick(); tpAfterPick(); break;
+      // ---------- Windows 侧栏版：右侧「边看边找」 ----------
+      case 'sb-card': sbOpenDetail(parseInt(id, 10) || 0, t.dataset.cov || ''); break;
+      case 'sb-tab': {
+        var sbt = parseInt(id, 10) || 0;
+        if (SB.tab === sbt && !SB.search.active) break;
+        if (SB.search.active) sbResetSearch();
+        SB.tab = sbt;
+        var sbm = SB.channel[sbt];
+        if (sbt !== 0 && (!sbm || (!sbm.inited && !sbm.loading))) sbLoadChannel(sbt, true);
+        else sbPaint();
+        break;
+      }
+      case 'sb-child': {
+        var sbc = SB.channel[SB.tab];
+        var sbcid = parseInt(id, 10) || 0;
+        if (!sbc || sbc.childId === sbcid) break;
+        sbc.childId = sbcid; sbLoadChannel(SB.tab, true); break;
+      }
+      case 'sb-sort': {
+        var sbs = SB.channel[SB.tab];
+        var sbst = parseInt(id, 10);
+        if (!sbs || sbs.sort === sbst) break;
+        sbs.sort = sbst; sbLoadChannel(SB.tab, true); break;
+      }
+      case 'sb-more': sbLoadChannel(SB.tab, false); break;
+      case 'sb-retry-ch': sbLoadChannel(SB.tab, true); break;
+      case 'sb-search-more': if (SB.search.hasNext && !SB.search.loading && !SB.search.loadingMore) sbFetchSearch(false); break;
+      case 'sb-retry-search': if (!SB.search.loading) sbFetchSearch(true); break;
+      case 'sb-clear': sbClearSearch(); break;
+      case 'sb-back': sbBackList(); break;
+      case 'sb-detail-retry': if (SB.detail.vodId) sbOpenDetail(SB.detail.vodId, SB.detail.cover || ''); break;
+      case 'sb-intro': SB.detail.introOpen = !SB.detail.introOpen; sbPaint(); break;
+      case 'sb-fav': toggleFavorite(SB.detail.data); sbPaint(); break;
+      case 'sb-line': SB.detail.lineIdx = parseInt(t.dataset.i, 10) || 0; SB.detail.epIdx = 0; sbPaint(); break;
+      case 'sb-ep': {
+        var sbei = parseInt(t.dataset.i, 10) || 0;
+        if (!SB.detail.data) break;
+        SB.detail.epIdx = sbei;
+        sbPlay(SB.detail.data, SB.detail.lineIdx, sbei);
+        break;
+      }
+      case 'sb-go': if (SB.detail.data) sbPlay(SB.detail.data, SB.detail.lineIdx, SB.detail.epIdx); break;
       case 'tp-stage': if (!tpState.sheet && !tpState.hud) { tpShowHud(true); tpSetFocus('play'); } break;
       case 'tp-toggle': tpTogglePlay(); break;
       case 'tp-open': tpSetFocus(t.dataset.p || 'line'); tpOpenSheet(tpState.focus); break;
@@ -1824,6 +2309,8 @@
   // Esc 关闭浮层
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
+    // 侧栏搜索框内按 Esc 由输入框自己消费（清空搜索或失焦），不退出播放
+    if (WIN_SIDE && e.target && e.target.id === 'sbSearch') return;
     if (closeSearchDrop()) return;
     if (window.TvSource && window.TvSource.escape && window.TvSource.escape()) return;
     if (rootTvBack()) return;
