@@ -119,7 +119,7 @@ final class WebViewController: UIViewController, WKScriptMessageHandler, WKUIDel
     private var hingeAngle: Double = 0
     private var lastLayoutSig = ""
 
-    private let version: String = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "2.1.8"
+    private let version: String = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "2.1.9"
     private let session: URLSession = {
         let cfg = URLSessionConfiguration.ephemeral
         cfg.timeoutIntervalForRequest = 15

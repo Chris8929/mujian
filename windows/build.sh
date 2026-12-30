@@ -6,7 +6,7 @@
 set -euo pipefail
 ROOT="${0:A:h}"
 REPO="${ROOT:h}"
-VERSION="2.2.1"
+VERSION="2.2.2"
 EL_VERSION="37.10.3"
 DIST="$REPO/../dist"
 OUT_ZIP="$DIST/暮见-$VERSION-windows-x64.zip"

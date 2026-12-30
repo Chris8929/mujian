@@ -8,8 +8,8 @@
 set -euo pipefail
 ROOT="${0:A:h}"
 DIST="$ROOT/../dist"
-VERSION="2.6.3"
-BUILD_NUM="9"
+VERSION="2.6.4"
+BUILD_NUM="10"
 
 KEY="${MUJIAN_APPKEY:-}"
 if [ -z "$KEY" ] && [ -f "$ROOT/../.secrets/appkey.txt" ]; then KEY="$(tr -d '[:space:]' < "$ROOT/../.secrets/appkey.txt")"; fi

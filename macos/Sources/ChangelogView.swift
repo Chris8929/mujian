@@ -11,6 +11,18 @@ struct ChangelogEntry: Identifiable {
 
 enum ChangelogData {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "2.6.7", platform: "Android TV", date: "2026-12-30", items: [
+            "应用图标与电视横幅换成全新「MJ / mujian」星空品牌视觉（深蓝星空 + 发光字标）"
+        ]),
+        ChangelogEntry(version: "2.6.4", platform: "macOS", date: "2026-12-30", items: [
+            "应用图标与「我的」页品牌图换成全新「MJ / mujian」星空视觉，小窗版 / 侧栏版同步更新"
+        ]),
+        ChangelogEntry(version: "2.2.2", platform: "Windows", date: "2026-12-30", items: [
+            "应用图标、exe 文件图标与界面品牌图换成全新「MJ / mujian」星空视觉"
+        ]),
+        ChangelogEntry(version: "2.1.9", platform: "Android 手机 / iOS", date: "2026-12-30", items: [
+            "应用图标与启动页 / 顶栏 / 我的页品牌图换成全新「MJ / mujian」星空视觉"
+        ]),
         ChangelogEntry(version: "2.6.3", platform: "macOS / Android TV", date: "2026-12-30", items: [
             "品牌更名为「暮见」，全套图标 / 字标重新生成（幕布 + 光柱 + 「暮见」）",
             "macOS 小窗版 / 侧栏版：应用图标与「我的」页图标换新，新增更新日志",

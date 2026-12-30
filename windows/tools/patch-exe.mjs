@@ -29,8 +29,8 @@ if (vis.length) {
     LegalCopyright: 'MIT License',
     OriginalFilename: '暮见.exe',
     InternalName: 'MuJian',
-    FileVersion: '2.2.1',
-    ProductVersion: '2.2.1',
+    FileVersion: '2.2.2',
+    ProductVersion: '2.2.2',
   });
   vi.setFileVersion(2, 2, 1, 7);
   vi.setProductVersion(2, 2, 1, 7);
