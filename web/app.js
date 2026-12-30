@@ -588,6 +588,225 @@
     return h;
   }
 
+  // ---------- 检查更新（Android 手机版 / iOS 版：手动点选检测 GitHub Releases，有新版本则下载并安装） ----------
+  var REPO_RELEASES = 'https://api.github.com/repos/Chris8929/mujian/releases?per_page=30';
+  // phase: idle | checking | latest | available | downloading | ready | installing | permission | error
+  var UPD = { phase: 'idle', latest: null, error: '', pct: 0, done: 0, total: 0, msg: '', open: false };
+
+  function updSupported() { return !!(AND_LITE && (Api.platform === 'android' || Api.platform === 'ios')); }
+  function updPlatform() { return Api.platform === 'ios' ? 'ios' : 'android'; }
+  function fmtSize(n) {
+    n = Number(n) || 0;
+    if (n >= 1048576) return (n / 1048576).toFixed(1) + ' MB';
+    if (n >= 1024) return Math.round(n / 1024) + ' KB';
+    return n + ' B';
+  }
+  /** 版本号比较（只比前 3 段数字）：a > b 返回 1，相等 0，小于 -1 */
+  function verCmp(a, b) {
+    var x = String(a || '').replace(/^v/i, '').split(/[.\-+]/), y = String(b || '').replace(/^v/i, '').split(/[.\-+]/);
+    for (var i = 0; i < 3; i++) {
+      var n = parseInt(x[i], 10) || 0, m = parseInt(y[i], 10) || 0;
+      if (n !== m) return n > m ? 1 : -1;
+    }
+    return 0;
+  }
+  /** 从 GitHub Releases 列表里挑出本平台（Android 手机 apk / iOS ipa）比当前版本新的最高版本 */
+  function pickUpdate(releases) {
+    if (!Array.isArray(releases)) return null;
+    var plat = updPlatform();
+    var re = plat === 'ios'
+      ? /^Mujian-([0-9]+(?:\.[0-9]+)+)-ios-unsigned\.ipa$/i
+      : /^Mujian-([0-9]+(?:\.[0-9]+)+)-android\.apk$/i;
+    var best = null;
+    for (var i = 0; i < releases.length; i++) {
+      var r = releases[i];
+      if (!r || r.draft) continue;
+      var assets = r.assets || [];
+      for (var j = 0; j < assets.length; j++) {
+        var a = assets[j];
+        var m = re.exec((a && a.name) || '');
+        if (!m) continue;
+        var ver = m[1];
+        if (verCmp(ver, APP_VERSION) <= 0) continue;
+        if (best && verCmp(ver, best.version) <= 0) continue;
+        best = {
+          version: ver, url: a.browser_download_url || '', name: a.name || '', size: a.size || 0,
+          notes: String(r.body || '').trim(), page: r.html_url || '', tag: r.tag_name || ('v' + ver),
+          published: r.published_at || ''
+        };
+      }
+    }
+    return best;
+  }
+
+  function updLabel() {
+    if (!updSupported()) return '';
+    switch (UPD.phase) {
+      case 'checking': return '检测中…';
+      case 'latest': return '已是最新 v' + APP_VERSION;
+      case 'available': return '发现新版本 v' + (UPD.latest ? UPD.latest.version : '');
+      case 'downloading': return '下载中 ' + UPD.pct + '%';
+      case 'ready': return '下载完成 · 点击安装';
+      case 'installing': return '等待安装…';
+      case 'permission': return '继续安装';
+      default: return '检查更新';
+    }
+  }
+  function updBtnClass() {
+    return 'upd-btn' + (UPD.phase === 'available' ? ' hot' : '') + (UPD.phase === 'checking' || UPD.phase === 'downloading' ? ' busy' : '');
+  }
+
+  function updRemove() { var m = document.getElementById('updModal'); if (m && m.parentNode) m.parentNode.removeChild(m); }
+  function updClose() { UPD.open = false; updRemove(); }
+  function updRefreshUi() {
+    var b = document.getElementById('updBtn');
+    if (b) { b.textContent = updLabel(); b.className = updBtnClass(); }
+    if (UPD.open) updPaint(); else updRemove();
+  }
+
+  /** 重新渲染更新弹窗（下载进度 / 状态变化时只改弹窗内部） */
+  function updPaint() {
+    if (!updSupported() || !UPD.open) { updRemove(); return; }
+    var m = document.getElementById('updModal');
+    if (!m) {
+      m = document.createElement('div');
+      m.id = 'updModal'; m.className = 'sheet-mask upd-mask'; m.setAttribute('data-act', 'upd-mask');
+      m.innerHTML = '<div class="sheet upd-sheet" id="updSheet"></div>';
+      document.body.appendChild(m);
+    }
+    var sh = document.getElementById('updSheet');
+    var L = UPD.latest || {};
+    var h = '';
+    if (UPD.phase === 'checking') {
+      h = '<div class="upd-title">检查更新</div><div class="upd-sub">正在从 GitHub 获取最新版本…</div>';
+    } else if (UPD.phase === 'error' && !L.version) {
+      h = '<div class="upd-title">检查更新失败</div><div class="upd-sub">' + esc(UPD.error || '网络异常，请稍后再试') + '</div>' +
+        '<div class="upd-actions"><button class="btn" data-act="upd-later">关闭</button><button class="btn primary" data-act="upd-retry">重试</button></div>';
+      sh.innerHTML = h; return;
+    } else {
+      h = '<button class="close" data-act="upd-later" aria-label="关闭">×</button>' +
+        '<div class="upd-title">发现新版本 <em>v' + esc(L.version) + '</em></div>' +
+        '<div class="upd-sub">当前 v' + esc(APP_VERSION) + (L.size ? ' · 安装包 ' + fmtSize(L.size) : '') +
+        (L.published ? ' · ' + esc(String(L.published).slice(0, 10)) + ' 发布' : '') + '</div>';
+      var notes = L.notes || '';
+      if (notes.length > 1200) notes = notes.slice(0, 1200) + '…';
+      h += '<div class="upd-notes' + (notes ? '' : ' empty') + '">' + (notes ? esc(notes) : '该版本没有附带更新说明。') + '</div>';
+      if (UPD.phase === 'downloading') {
+        h += '<div class="upd-prog"><div class="upd-bar"><i style="width:' + Math.max(2, Math.min(100, UPD.pct)) + '%"></i></div>' +
+          '<div class="upd-pmsg">正在下载安装包 ' + UPD.pct + '%' + (UPD.total ? '（' + fmtSize(UPD.done) + ' / ' + fmtSize(UPD.total) + '）' : '') + '</div></div>';
+      } else if (UPD.phase === 'ready') {
+        h += '<div class="upd-pmsg ok">下载完成' + (UPD.total ? '（' + fmtSize(UPD.total) + '）' : '') + '，正在打开系统安装界面…</div>';
+      } else if (UPD.phase === 'installing') {
+        h += '<div class="upd-pmsg ok">已打开系统安装界面，请按提示完成安装。</div>';
+      } else if (UPD.phase === 'permission') {
+        h += '<div class="upd-pmsg warn">' + esc(UPD.msg || '请在系统设置中允许「幕间」安装未知应用，授权后返回点击「继续安装」。') + '</div>';
+      } else if (UPD.phase === 'error') {
+        h += '<div class="upd-pmsg warn">' + esc(UPD.msg || '下载或安装失败，请重试。') + '</div>';
+      }
+      h += '<div class="upd-actions">';
+      if (UPD.phase === 'downloading') {
+        h += '<button class="btn" data-act="upd-later">后台下载</button>';
+      } else if (UPD.phase === 'ready') {
+        h += '<button class="btn" data-act="upd-later">关闭</button><button class="btn primary" data-act="upd-now">立即安装</button>';
+      } else if (UPD.phase === 'installing') {
+        h += '<button class="btn" data-act="upd-now">重新打开安装界面</button><button class="btn primary" data-act="upd-later">完成</button>';
+      } else if (UPD.phase === 'permission') {
+        h += '<button class="btn" data-act="upd-later">稍后</button><button class="btn primary" data-act="upd-now">继续安装</button>';
+      } else if (UPD.phase === 'error') {
+        h += '<button class="btn" data-act="upd-later">关闭</button><button class="btn primary" data-act="upd-now">重试</button>';
+      } else if (updPlatform() === 'ios') {
+        h += '<button class="btn" data-act="upd-later">稍后</button><button class="btn primary" data-act="upd-now">前往下载</button>';
+      } else {
+        h += '<button class="btn" data-act="upd-later">稍后</button><button class="btn primary" data-act="upd-now">下载并安装</button>';
+      }
+      h += '</div>';
+      if (updPlatform() === 'ios') h += '<div class="upd-tip">iOS 版新包是未签名 ipa，点击后会在 Safari 打开 GitHub 下载页，下载完需按原有方式签名安装（旧版本可继续使用）。</div>';
+    }
+    sh.innerHTML = h;
+  }
+
+  /** 手动点「检查更新」→ 拉取 GitHub Releases → 与当前版本比较 */
+  function checkUpdate(manual) {
+    if (!updSupported()) return;
+    if (UPD.phase === 'checking') return;
+    if (UPD.phase === 'downloading' || UPD.phase === 'ready' || UPD.phase === 'installing' || UPD.phase === 'permission') { UPD.open = true; updRefreshUi(); return; }
+    UPD.phase = 'checking'; UPD.error = ''; UPD.msg = '';
+    if (!manual) { UPD.open = true; }
+    updRefreshUi();
+    var feed = window.MUJIAN_UPDATE_FEED;   // 自测钩子：可用假数据替代 GitHub 返回
+    var p = Array.isArray(feed)
+      ? Promise.resolve(feed)
+      : Api.getText(REPO_RELEASES + '&t=' + Date.now()).then(function (t) { return JSON.parse(t); });
+    p.then(function (data) {
+      if (data && !Array.isArray(data)) throw new Error((data && data.message) || '返回数据异常');
+      var best = pickUpdate(data);
+      if (best) {
+        UPD.latest = best; UPD.phase = 'available'; UPD.open = true;
+      } else {
+        UPD.latest = null; UPD.phase = 'latest';
+        if (manual) { UPD.open = false; toast('已是最新版本 v' + APP_VERSION); }
+      }
+      updRefreshUi();
+    }).catch(function (e) {
+      UPD.phase = 'error'; UPD.error = (e && e.message) || '网络异常';
+      updRefreshUi();
+      if (manual) toast('检查更新失败：' + UPD.error);
+    });
+  }
+
+  function updPrimary() {
+    if (UPD.phase === 'available' || (UPD.phase === 'error' && UPD.latest)) {
+      if (UPD.phase === 'available' && updPlatform() === 'ios') {
+        var url = (UPD.latest && (UPD.latest.page || UPD.latest.url)) || '';
+        var nb = nativeBridge();
+        if (url && nb && nb.openUrl) { try { nb.openUrl(url); } catch (e) {} }
+        updClose(); toast('已在 Safari 打开下载页面');
+      } else updDownload();
+      return;
+    }
+    if (UPD.phase === 'ready' || UPD.phase === 'permission' || UPD.phase === 'installing') { updInstall(); return; }
+    if (UPD.phase === 'error') {
+      if (UPD.latest) updDownload(); else checkUpdate(true);
+    }
+  }
+  function updDownload() {
+    var L = UPD.latest; if (!L || !L.url) return;
+    var nb = nativeBridge();
+    if (!nb || !nb.downloadUpdate) {
+      UPD.phase = 'error'; UPD.msg = '当前环境不支持应用内下载更新'; updRefreshUi(); return;
+    }
+    UPD.phase = 'downloading'; UPD.pct = 0; UPD.done = 0; UPD.total = L.size || 0; UPD.msg = ''; UPD.open = true;
+    updRefreshUi();
+    try { nb.downloadUpdate(L.url, L.name || ('Mujian-' + L.version + '-android.apk'), L.size || 0); }
+    catch (e) { UPD.phase = 'error'; UPD.msg = '启动下载失败'; updRefreshUi(); }
+  }
+  function updInstall() {
+    var nb = nativeBridge();
+    if (nb && nb.installUpdate) { try { nb.installUpdate(); } catch (e) {} }
+  }
+  function onUpdateBtn() {
+    if (!updSupported() || UPD.phase === 'checking') return;
+    if (UPD.phase === 'downloading' || UPD.phase === 'ready' || UPD.phase === 'permission' || UPD.phase === 'installing') { updInstall(); UPD.open = true; updRefreshUi(); return; }
+    if (UPD.phase === 'available' && UPD.latest) { UPD.open = true; updRefreshUi(); return; }
+    checkUpdate(true);
+  }
+  // 原生下载 / 安装回调（Android DownloadManager 轮询进度 + 状态）
+  window.__mujianUpdateProgress = function (pct, done, total) {
+    UPD.phase = 'downloading';
+    UPD.pct = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+    UPD.done = Number(done) || 0;
+    if (Number(total) > 0) UPD.total = Number(total);
+    updRefreshUi();
+  };
+  window.__mujianUpdateState = function (state, msg) {
+    if (state === 'downloading') { UPD.phase = 'downloading'; }
+    else if (state === 'ready') { UPD.phase = 'ready'; UPD.msg = msg || ''; }
+    else if (state === 'installing') { UPD.phase = 'installing'; UPD.msg = msg || ''; }
+    else if (state === 'permission') { UPD.phase = 'permission'; UPD.msg = msg || ''; UPD.open = true; }
+    else if (state === 'failed') { UPD.phase = 'error'; UPD.msg = msg || '下载或安装失败'; }
+    updRefreshUi();
+  };
+
   // ---------- 我的 ----------
   function mineTab() { return S._mineTab || 0; }
   function renderMine() {
@@ -596,7 +815,8 @@
     var h = '<div class="mine-head"><img src="assets/logo.png" alt="幕间"><div>' +
       '<div class="ttl">好戏，这就开场</div>' +
       '<div class="pills"><span class="pill">' + (Api.platform === 'ios' ? 'macOS / Windows / Android / iOS / TV' : 'macOS / Windows / Android / TV') + '</span><span class="pill mint">v' + APP_VERSION + '</span>' +
-      '<span style="font-size:12px;color:var(--text-3)">无广告 · 免登录 · 记录仅存本机</span></div></div></div>';
+      (updSupported() ? '<button class="' + updBtnClass() + '" id="updBtn" data-act="check-update">' + esc(updLabel()) + '</button>' : '') +
+      '<span class="upd-note">无广告 · 免登录 · 记录仅存本机</span></div></div></div>';
     h += '<div class="mine-tabs">' +
       '<button class="mt' + (tab === 0 ? ' on' : '') + '" data-act="mine-tab" data-i="0">观看历史 (' + S.history.length + ')</button>' +
       '<button class="mt' + (tab === 1 ? ' on' : '') + '" data-act="mine-tab" data-i="1">我的收藏 (' + S.favorites.length + ')</button>' +
@@ -2445,6 +2665,12 @@
       case 'pretry': if (S.player) { var pp = S.player; pp.error = null; resolveAndPlay(); } break;
       case 'retry-home': boot(); break;
       case 'retry-channel': { var mm = ensureChannel(S.selectedChannel); mm.inited = false; loadChannel(mm.cid, true); break; }
+      // ---------- 检查更新（Android / iOS） ----------
+      case 'check-update': onUpdateBtn(); break;
+      case 'upd-now': updPrimary(); break;
+      case 'upd-later': updClose(); break;
+      case 'upd-retry': updClose(); checkUpdate(true); break;
+      case 'upd-mask': if (e.target === t) updClose(); break;
       default: break;
     }
     if (act !== 'card' && t.closest('.sheet-mask') && e.target === t) { /* mask 已处理 */ }
@@ -2529,6 +2755,8 @@
     },
     toast: toast,
     bridgeLoader: AndroidBridgeLoader,
+    checkUpdate: checkUpdate,
+    update: UPD,
     state: S
   };
 

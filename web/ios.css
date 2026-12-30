@@ -145,3 +145,17 @@ html.duo-fold-h .pp-play { top: calc(var(--mj-div-y) / 2); }
 html.duo-fold-h .pp-sheet { max-height: calc(100% - var(--mj-div-y) - var(--mj-div-h)); }
 /* 半折横带时状态栏在上半屏顶部，提示条放到下半屏底部附近 */
 html.duo-fold-h .toast { bottom: calc(var(--mj-safe-b) + 24px); }
+
+/* ---------- 检查更新弹窗：Duo 半折时收进单侧半屏，不压在折叠带上 ---------- */
+html.duo-fold-v .upd-mask {
+  justify-content: flex-start;
+  padding-left: 16px;
+  padding-right: calc(var(--mj-vw) - var(--mj-div-x) + 16px);
+}
+html.duo-fold-v .upd-sheet { max-width: none; width: 100%; }
+html.duo-fold-h .upd-mask {
+  align-items: flex-start;
+  padding-top: calc(var(--mj-safe-t) + 18px);
+  padding-bottom: calc(var(--mj-vh) - var(--mj-div-y) + 18px);
+}
+html.duo-fold-h .upd-sheet { max-height: 100%; overflow-y: auto; }

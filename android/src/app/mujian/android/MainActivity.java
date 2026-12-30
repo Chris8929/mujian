@@ -2,11 +2,20 @@ package app.mujian.android;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.ContentProvider;
+import android.content.ContentValues;
+import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
+import android.database.Cursor;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.os.ParcelFileDescriptor;
+import android.os.SystemClock;
+import android.provider.Settings;
 import android.util.Base64;
 import android.util.Log;
 import android.view.View;
@@ -23,6 +32,10 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
@@ -39,6 +52,10 @@ public class MainActivity extends Activity {
     private static final String START_URL = "file:///android_asset/www/index.html";
     private WebView web;
     private boolean fullscreen = false;
+    // 应用内检查更新：自建下载线程拉取新版本 apk（进度 / 重试可控）→ 经 UpdateProvider 调起系统安装界面
+    private File updateApk;
+    private volatile boolean updateCancelled = false;
+    private Thread updateThread;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -155,12 +172,151 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        updateCancelled = true;
+        if (updateThread != null) { try { updateThread.interrupt(); } catch (Throwable ignored) {} }
         if (web != null) {
             web.removeJavascriptInterface("AndroidBridge");
             web.destroy();
             web = null;
         }
         super.onDestroy();
+    }
+
+    // ---------- 应用内更新（自建下载 apk → 系统安装界面；不依赖 DownloadManager） ----------
+
+    private static String jsQuote(String s) {
+        if (s == null) return "";
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            switch (ch) {
+                case '\\': b.append("\\\\"); break;
+                case '\'': b.append("\\'"); break;
+                case '\n': b.append("\\n"); break;
+                case '\r': b.append("\\r"); break;
+                case 0x2028: b.append("\\u2028"); break;
+                case 0x2029: b.append("\\u2029"); break;
+                default:
+                    if (ch < 0x20) b.append(String.format("\\u%04x", (int) ch)); else b.append(ch);
+            }
+        }
+        return b.toString();
+    }
+
+    private void sendUpdateProgress(int pct, long done, long total) {
+        final String js = "window.__mujianUpdateProgress&&window.__mujianUpdateProgress(" + pct + "," + done + "," + total + ")";
+        runOnUiThread(new Runnable() {
+            @Override public void run() { if (web != null) web.evaluateJavascript(js, null); }
+        });
+    }
+
+    private void sendUpdateState(String state, String msg) {
+        Log.d("MujianWeb", "upd state " + state + " " + msg);
+        final String js = "window.__mujianUpdateState&&window.__mujianUpdateState('" + jsQuote(state) + "','" + jsQuote(msg) + "')";
+        runOnUiThread(new Runnable() {
+            @Override public void run() { if (web != null) web.evaluateJavascript(js, null); }
+        });
+    }
+
+    /** 后台线程下载 apk（临时 .part 文件 → 完成后改名）；失败自动重试最多 3 次；完成后自动调起安装 */
+    private void startUpdateDownload(final String url, final File out, final long expectSize) {
+        updateCancelled = true;
+        if (updateThread != null) { try { updateThread.interrupt(); } catch (Throwable ignored) {} }
+        updateCancelled = false;
+        final File part = new File(out.getAbsolutePath() + ".part");
+        updateThread = new Thread(new Runnable() {
+            @Override public void run() {
+                Throwable last = null;
+                for (int attempt = 0; attempt < 3 && !updateCancelled; attempt++) {
+                    HttpURLConnection conn = null;
+                    try {
+                        if (part.exists()) part.delete();
+                        conn = (HttpURLConnection) new URL(url).openConnection();
+                        conn.setConnectTimeout(20000);
+                        conn.setReadTimeout(30000);
+                        conn.setInstanceFollowRedirects(true);
+                        conn.setUseCaches(false);
+                        conn.setRequestProperty("User-Agent", "MujianAndroid/2.1.6");
+                        conn.setRequestProperty("Accept", "*/*");
+                        conn.setRequestProperty("Accept-Encoding", "identity");
+                        int code = conn.getResponseCode();
+                        if (code != HttpURLConnection.HTTP_OK && code != HttpURLConnection.HTTP_PARTIAL) {
+                            throw new IOException("服务器返回 HTTP " + code);
+                        }
+                        long total = conn.getContentLengthLong();
+                        if (total <= 0) total = expectSize;
+                        InputStream is = conn.getInputStream();
+                        FileOutputStream fos = new FileOutputStream(part);
+                        byte[] buf = new byte[16384];
+                        long done = 0;
+                        int n, lastPct = -1;
+                        long lastReport = 0;
+                        while (!updateCancelled && (n = is.read(buf)) > 0) {
+                            fos.write(buf, 0, n);
+                            done += n;
+                            int pct = total > 0 ? (int) Math.min(100, done * 100 / total) : 0;
+                            long now = SystemClock.uptimeMillis();
+                            if (pct != lastPct && (now - lastReport >= 120 || pct >= 100)) {
+                                lastPct = pct; lastReport = now;
+                                sendUpdateProgress(pct, done, total);
+                            }
+                        }
+                        try { fos.flush(); fos.close(); } catch (Throwable ignored) {}
+                        try { is.close(); } catch (Throwable ignored) {}
+                        conn.disconnect();
+                        if (updateCancelled) { part.delete(); return; }
+                        if (out.exists()) out.delete();
+                        if (!part.renameTo(out)) throw new IOException("无法保存安装包");
+                        sendUpdateProgress(100, done > 0 ? done : total, total);
+                        sendUpdateState("ready", "");
+                        installUpdateInternal();
+                        return;
+                    } catch (Throwable t) {
+                        last = t;
+                        try { part.delete(); } catch (Throwable ignored) {}
+                        if (conn != null) { try { conn.disconnect(); } catch (Throwable ignored) {} }
+                        if (attempt < 2 && !updateCancelled) {
+                            try { Thread.sleep(1000); } catch (InterruptedException ie) { break; }
+                        }
+                    }
+                }
+                if (!updateCancelled) {
+                    sendUpdateState("failed", "下载失败：" + (last != null && last.getMessage() != null ? last.getMessage() : "网络异常，请重试"));
+                }
+            }
+        }, "mujian-update");
+        updateThread.start();
+    }
+
+    /** 调起系统安装界面：未授予「安装未知应用」权限时先跳到授权页 */
+    private void installUpdateInternal() {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                try {
+                    if (updateApk == null || !updateApk.exists()) {
+                        sendUpdateState("failed", "安装包不存在，请重新下载");
+                        return;
+                    }
+                    if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+                        sendUpdateState("permission", "请在系统设置中允许「幕间」安装未知应用，授权后返回点击「继续安装」。");
+                        try {
+                            Intent st = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()));
+                            st.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                            startActivity(st);
+                        } catch (Throwable ignored) {}
+                        return;
+                    }
+                    Uri uri = new Uri.Builder().scheme("content").authority(UpdateProvider.AUTHORITY).appendPath(updateApk.getName()).build();
+                    Intent it = new Intent(Intent.ACTION_VIEW);
+                    it.setDataAndType(uri, "application/vnd.android.package-archive");
+                    it.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(it);
+                    sendUpdateState("installing", "");
+                } catch (Throwable t) {
+                    sendUpdateState("failed", "无法打开系统安装界面：" + String.valueOf(t.getMessage()));
+                }
+            }
+        });
     }
 
     // ---------- JS 桥 ----------
@@ -260,6 +416,50 @@ public class MainActivity extends Activity {
                 });
                 }
             }, "mujian-http").start();
+        }
+
+        /** 用系统浏览器 / 系统组件打开外部链接 */
+        @JavascriptInterface
+        public void openUrl(final String url) {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    try {
+                        String u = url == null ? "" : url.trim();
+                        if (!u.startsWith("https://") && !u.startsWith("http://")) return;
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    } catch (Throwable ignored) {}
+                }
+            });
+        }
+
+        /** 应用内下载新版本 apk：AndroidBridge.downloadUpdate(url, fileName, expectSize) */
+        @JavascriptInterface
+        public void downloadUpdate(final String url, final String fileName, final long expectSize) {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    try {
+                        String u = url == null ? "" : url.trim();
+                        if (!u.startsWith("https://") && !u.startsWith("http://")) { sendUpdateState("failed", "下载地址无效"); return; }
+                        String name = fileName == null ? "" : fileName.replaceAll("[^A-Za-z0-9._-]", "_");
+                        if (name.length() == 0) name = "Mujian-update.apk";
+                        if (!name.toLowerCase().endsWith(".apk")) name = name + ".apk";
+                        File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                        if (dir == null) { sendUpdateState("failed", "无法访问存储目录"); return; }
+                        if (!dir.exists()) dir.mkdirs();
+                        updateApk = new File(dir, name);
+                        sendUpdateState("downloading", "");
+                        startUpdateDownload(u, updateApk, expectSize);
+                    } catch (Throwable t) {
+                        sendUpdateState("failed", "无法开始下载：" + String.valueOf(t.getMessage()));
+                    }
+                }
+            });
+        }
+
+        /** 下载完成后（或授权「安装未知应用」返回后）调起系统安装界面：AndroidBridge.installUpdate() */
+        @JavascriptInterface
+        public void installUpdate() {
+            installUpdateInternal();
         }
     }
 }

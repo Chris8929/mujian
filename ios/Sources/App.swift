@@ -274,7 +274,8 @@ final class WebViewController: UIViewController, WKScriptMessageHandler, WKUIDel
               post({ id: String(id), method: String(method || 'GET'), url: String(url || ''), body: String(body || '') });
             },
             setOrientation: function (mode) { post({ ctl: 'orientation', mode: String(mode || 'portrait') }); },
-            setFullscreen: function (on) { post({ ctl: 'fullscreen', on: !!on }); }
+            setFullscreen: function (on) { post({ ctl: 'fullscreen', on: !!on }); },
+            openUrl: function (url) { post({ ctl: 'openUrl', url: String(url || '') }); }
           };
           // 原生在首次布局 / 窗口变化 / 折叠姿态变化时回调：更新 layout 并派发 mujianlayout 事件
           window.__mujianLayout = function (o) {
@@ -296,6 +297,7 @@ final class WebViewController: UIViewController, WKScriptMessageHandler, WKUIDel
         if let ctl = body["ctl"] as? String {
             if ctl == "orientation" { setOrientation(body["mode"] as? String ?? "portrait") }
             else if ctl == "fullscreen" { setFullScreen(body["on"] as? Bool ?? false) }
+            else if ctl == "openUrl" { openExternal(body["url"] as? String ?? "") }
             return
         }
         guard let reqId = body["id"] as? String,
@@ -360,6 +362,14 @@ final class WebViewController: UIViewController, WKScriptMessageHandler, WKUIDel
             UIDevice.current.setValue(val, forKey: "orientation")
             UIViewController.attemptRotationToDeviceOrientation()
         }
+    }
+
+    // MARK: 打开外部链接（检查更新「前往下载」→ 系统浏览器打开 GitHub 发布页；iOS 不允许应用自行安装 ipa）
+
+    private func openExternal(_ s: String) {
+        let trimmed = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let u = URL(string: trimmed), let scheme = u.scheme?.lowercased(), scheme == "https" || scheme == "http" else { return }
+        UIApplication.shared.open(u, options: [:], completionHandler: nil)
     }
 
     // MARK: 沉浸式全屏（隐藏 / 恢复状态栏与 Home 指示条）
