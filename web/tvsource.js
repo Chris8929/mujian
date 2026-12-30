@@ -1538,7 +1538,7 @@
         }
       }
       p.status = '';
-      p.error = '该频道所有备线均无法连接，可按菜单键换个频道或修改信号源';
+      p.error = '该频道所有备线均无法连接，按上/下键换台，或按菜单键选频道 / 修改信号源';
       p.errFocused = false;
       updateStatus();
     }
@@ -1777,7 +1777,12 @@
     if (S.menuOpen || S.prioMenu || S.dialog || isSettingsOpen() || isEpgOpen() || isDiagOpen()) return false;
     if (act === 'digit') { handleDigit(arg); return true; }
     if (!S.player) return false;
-    if (S.player.error) return false;   // 错误态把焦点交给错误区按钮
+    // 频道所有备线均失败时仍保留上下换台；左右/确定交给错误区按钮（重试 / 切换备线 / 频道列表）
+    if (S.player.error) {
+      if (act === 'up') { switchChannel(-1); return true; }
+      if (act === 'down') { switchChannel(1); return true; }
+      return false;
+    }
     switch (act) {
       case 'up': switchChannel(-1); return true;
       case 'down': switchChannel(1); return true;

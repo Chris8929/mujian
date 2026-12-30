@@ -11,6 +11,10 @@ struct ChangelogEntry: Identifiable {
 
 enum ChangelogData {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "2.6.8", platform: "Android TV", date: "2026-12-30", items: [
+            "修复频道所有备线均无法连接时上/下方向键失效的问题：错误态下仍可用上/下键换台，左右/确定键继续操作「重试 / 切换备线 / 频道列表」按钮",
+            "错误提示文案同步说明「按上/下键换台」"
+        ]),
         ChangelogEntry(version: "2.6.7", platform: "Android TV", date: "2026-12-30", items: [
             "应用图标与电视横幅换成全新「MJ / mujian」星空品牌视觉（深蓝星空 + 发光字标）"
         ]),
