@@ -11,8 +11,12 @@ struct ChangelogEntry: Identifiable {
 
 enum ChangelogData {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "1.0.1", platform: "Android 手机（含 TV 功能）", date: "2026-12-30", items: [
+            "应用名改为「暮见·TV」",
+            "版本号 1.0.1（versionCode 2）"
+        ]),
         ChangelogEntry(version: "1.0.0", platform: "Android 手机（含 TV 功能）", date: "2026-12-30", items: [
-            "新增独立安卓手机包「暮见·看电视」（包名 app.mujian.phonetv）：手机版影视 + TV 版全部看电视功能，底栏新增「电视」入口",
+            "新增独立安卓手机包「暮见·TV」（包名 app.mujian.phonetv）：手机版影视 + TV 版全部看电视功能，底栏新增「电视」入口",
             "手机全屏看电视提供「上一台 / 下一台 / 频道 / 全部频道」触屏按钮，竖屏适配、横屏自动旋转",
             "独立检查更新：仅匹配 Mujian-*-android-phone-tv.apk，后台静默检测、有新版只亮绿点不弹窗，可一键下载安装"
         ]),

@@ -83,7 +83,7 @@ public class MainActivity extends Activity {
         s.setTextZoom(100);
         // 供共享 Web 客户端识别「手机版 + TV 功能」独立包
         String ua = s.getUserAgentString();
-        s.setUserAgentString((ua == null ? "" : ua) + " MujianPhoneTV/1.0.0");
+        s.setUserAgentString((ua == null ? "" : ua) + " MujianPhoneTV/1.0.1");
 
         web.setWebViewClient(new WebViewClient());
         web.setWebChromeClient(new WebChromeClient() {
@@ -240,7 +240,7 @@ public class MainActivity extends Activity {
                         conn.setReadTimeout(30000);
                         conn.setInstanceFollowRedirects(true);
                         conn.setUseCaches(false);
-                        conn.setRequestProperty("User-Agent", "MujianPhoneTV/1.0.0");
+                        conn.setRequestProperty("User-Agent", "MujianPhoneTV/1.0.1");
                         conn.setRequestProperty("Accept", "*/*");
                         conn.setRequestProperty("Accept-Encoding", "identity");
                         int code = conn.getResponseCode();

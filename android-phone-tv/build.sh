@@ -1,5 +1,5 @@
 #!/bin/zsh
-# 暮见·看电视 · Android 手机版（含 TV 版全部功能）构建脚本
+# 暮见·TV · Android 手机版（含 TV 版全部功能）构建脚本
 # 独立包名 app.mujian.phonetv，UA 追加 MujianPhoneTV/<版本>
 # 依赖：JDK 17+、Android SDK（build-tools、platforms/android-34）
 # 用法：./build.sh            产物输出到 ../../dist/暮见-<版本>-android-phone-tv.apk
@@ -9,8 +9,8 @@ set -euo pipefail
 
 ROOT="${0:A:h}"
 REPO="${ROOT:h}"
-VERSION="1.0.0"
-VERSION_CODE=1
+VERSION="1.0.1"
+VERSION_CODE=2
 DIST="$REPO/../dist"
 OUT_APK="$DIST/暮见-$VERSION-android-phone-tv.apk"
 
