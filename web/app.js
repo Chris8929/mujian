@@ -591,7 +591,12 @@
   // ---------- 检查更新（Android 手机版 / iOS 版：手动点选检测 GitHub Releases，有新版本则下载并安装） ----------
   var REPO_RELEASES = 'https://api.github.com/repos/Chris8929/mujian/releases?per_page=30';
   // phase: idle | checking | latest | available | downloading | ready | installing | permission | error
-  var UPD = { phase: 'idle', latest: null, error: '', pct: 0, done: 0, total: 0, msg: '', open: false };
+  var UPD = { phase: 'idle', latest: null, error: '', pct: 0, done: 0, total: 0, msg: '', open: false, dot: false, auto: false };
+  /** 「我的」页签上的新版本绿点（后台检测到有更新时亮起，进入「我的」页签后熄灭） */
+  function updDotSync() {
+    var d = document.getElementById('tabDot');
+    if (d) d.classList.toggle('on', !!UPD.dot);
+  }
 
   function updSupported() { return !!(AND_LITE && (Api.platform === 'android' || Api.platform === 'ios')); }
   function updPlatform() { return Api.platform === 'ios' ? 'ios' : 'android'; }
@@ -661,6 +666,7 @@
   function updRefreshUi() {
     var b = document.getElementById('updBtn');
     if (b) { b.textContent = updLabel(); b.className = updBtnClass(); }
+    updDotSync();
     if (UPD.open) updPaint(); else updRemove();
   }
 
@@ -725,13 +731,17 @@
     sh.innerHTML = h;
   }
 
-  /** 手动点「检查更新」→ 拉取 GitHub Releases → 与当前版本比较 */
+  /**
+   * 拉取 GitHub Releases 与当前版本比较。
+   * manual=true：用户手动点「检查更新」→ 弹窗 / toast 提示结果；
+   * manual=false：启动后后台静默检测 → 不弹窗不打扰，有更新只在「我的」页签亮绿点。
+   */
   function checkUpdate(manual) {
     if (!updSupported()) return;
     if (UPD.phase === 'checking') return;
-    if (UPD.phase === 'downloading' || UPD.phase === 'ready' || UPD.phase === 'installing' || UPD.phase === 'permission') { UPD.open = true; updRefreshUi(); return; }
+    if (UPD.phase === 'downloading' || UPD.phase === 'ready' || UPD.phase === 'installing' || UPD.phase === 'permission') { if (manual) { UPD.open = true; updRefreshUi(); } return; }
     UPD.phase = 'checking'; UPD.error = ''; UPD.msg = '';
-    if (!manual) { UPD.open = true; }
+    if (!manual) UPD.open = false;
     updRefreshUi();
     var feed = window.MUJIAN_UPDATE_FEED;   // 自测钩子：可用假数据替代 GitHub 返回
     var p = Array.isArray(feed)
@@ -741,16 +751,18 @@
       if (data && !Array.isArray(data)) throw new Error((data && data.message) || '返回数据异常');
       var best = pickUpdate(data);
       if (best) {
-        UPD.latest = best; UPD.phase = 'available'; UPD.open = true;
+        UPD.latest = best; UPD.phase = 'available'; UPD.open = !!manual;
+        if (!manual) UPD.dot = S.section !== 'mine';
       } else {
-        UPD.latest = null; UPD.phase = 'latest';
-        if (manual) { UPD.open = false; toast('已是最新版本 v' + APP_VERSION); }
+        UPD.latest = null; UPD.phase = 'latest'; UPD.open = false; UPD.dot = false;
+        if (manual) toast('已是最新版本 v' + APP_VERSION);
       }
       updRefreshUi();
     }).catch(function (e) {
+      if (!manual) { UPD.phase = 'idle'; UPD.error = (e && e.message) || '网络异常'; updRefreshUi(); return; }
       UPD.phase = 'error'; UPD.error = (e && e.message) || '网络异常';
       updRefreshUi();
-      if (manual) toast('检查更新失败：' + UPD.error);
+      toast('检查更新失败：' + UPD.error);
     });
   }
 
@@ -2332,6 +2344,8 @@
 
   function render() {
     setNav();
+    if (S.section === 'mine' && UPD.dot) UPD.dot = false;
+    updDotSync();
     var html = '';
     switch (S.section) {
       case 'home': html = renderHome(); break;
@@ -2412,6 +2426,11 @@
     topbar.classList.remove('hidden'); view.classList.remove('hidden'); tabbar.classList.remove('hidden');
     applyHashHooks();
     render();
+    // 启动后后台自动检查一次更新（静默：有更新只在「我的」页签亮绿点）
+    if (updSupported() && !UPD.auto) {
+      UPD.auto = true;
+      setTimeout(function () { if (UPD.phase === 'idle') checkUpdate(false); }, 1500);
+    }
     if (window.TvSource && window.TvSource.onAppReady) window.TvSource.onAppReady();
   }
 
@@ -2454,6 +2473,7 @@
     // 离开 TV 栏目：收掉观看态播放器 / 频道菜单 / 确认弹窗，恢复顶栏与页面
     if (section !== 'tv' && window.TvSource && window.TvSource.leave) window.TvSource.leave();
     S.section = section;
+    if (section === 'mine' && UPD.dot) { UPD.dot = false; updDotSync(); }
     if (section === 'filter') ensureFilter();
     if (section === 'search') ensureSearchInit();
     render();

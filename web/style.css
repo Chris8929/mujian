@@ -90,6 +90,20 @@ a { color: var(--accent); text-decoration: none; }
 .tabbar button { padding: 9px 0; border-radius: 10px; font-size: 12px; font-weight: 600; color: var(--text-3); }
 .tabbar button span { display: block; font-size: 17px; line-height: 1.2; margin-bottom: 1px; }
 .tabbar button.on { color: var(--accent); }
+/* 「我的」页签上的新版本提示绿点（后台检测到有更新时亮起，进入「我的」后熄灭） */
+.tabbar button { position: relative; }
+.tab-dot {
+  display: none; position: absolute; top: 7px; left: 50%; margin-left: 5px;
+  width: 8px; height: 8px; border-radius: 50%;
+  background: #35e07c;
+  box-shadow: 0 0 0 2px rgba(53, 224, 124, 0.26), 0 0 10px 2px rgba(53, 224, 124, 0.85);
+  pointer-events: none;
+}
+.tab-dot.on { display: block; animation: tabDotPulse 1.6s ease-in-out infinite; }
+@keyframes tabDotPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.25); opacity: .72; }
+}
 
 /* ---------- 通用控件 ---------- */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
