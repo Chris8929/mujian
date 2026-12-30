@@ -1,8 +1,9 @@
 /*
  * 暮见 · 电视版 TV 信号源（仅 Android TV 壳 MujianTV UA 下启用）
  * - 右上角 TV 标签进入即全屏「看电视」界面（顶栏 / 底栏收起隐藏），上次频道优先，其次第一个频道
- * - 观看态遥控：上下 换台、左右 换片源（备线）、菜单键/确定键 调出频道菜单、返回键 确认是否返回影视页
- * - 频道菜单：左侧分类 + 频道网格，右侧预览小窗：焦点停在频道约 0.8s 后自动静音预览，确定键进全屏播放
+ * - 观看态遥控：上下 换台、左右 换片源（备线）、确定键 左侧透明频道列表、返回键 / 菜单键 频道预览界面、数字键 选台
+ * - 左侧透明频道列表（2.6.5）：全屏播放时不中断画面，上下选择、确定切换频道并关闭、返回 / 左键关闭
+ * - 频道菜单（频道预览界面）：左侧分类 + 频道网格，右侧预览小窗：焦点停在频道约 0.8s 后自动静音预览，确定键进全屏播放
  * - 设置弹层：修改自定义信号源（默认 itvlist.m3u）、启动优先级（影视优先 / TV优先）
  */
 (function () {
@@ -446,6 +447,7 @@
     error: '',
     mirror: '',
     menuOpen: false,
+    sideOpen: false,   // 观看态左侧透明频道列表（2.6.5 确定键呼出）
     prioMenu: false,
     dialog: false,
     inTv: false,
@@ -741,7 +743,7 @@
           '<button class="btn small" data-act="tv-menu-home">影视首页</button>' +
         '</div>' +
       '</div>' +
-      '<div class="tv-menu-hint">上下键 换台 · 左右键 换片源 · 数字键 选台 · 长按确定 收藏 · 菜单 / 返回键 关闭菜单</div>' +
+      '<div class="tv-menu-hint">上下键 选择频道 · 左右键 换片源 · 数字键 选台 · 确定 全屏观看 · 长按确定 收藏 · 返回 关闭预览</div>' +
       searchRow +
       '<div class="tv-menu-body">' +
         '<div class="tv-menu-left" id="tvMenuList">' + menuListHtml() + '</div>' +
@@ -775,6 +777,7 @@
   }
   function openMenu() {
     if (!S.inTv || S.menuOpen) return;
+    if (S.sideOpen) closeSide(false);
     if (S.player) S.player.autoFallback = false;   // 用户接手（菜单/重试等）后不再自动兜底
     closeDialog();
     S.menuOpen = true;
@@ -806,6 +809,63 @@
       startUrl(p.ch.urls[p.urlIdx] || p.ch.urls[0]);
       showOsd(p.ch.name, '继续播放 · 备线 ' + (p.urlIdx + 1) + '/' + p.ch.urls.length);
     }
+  }
+
+  // ---------- 观看态左侧透明频道列表（2.6.5 确定键呼出；不打断当前播放） ----------
+  function sideHost() {
+    var el = document.getElementById('tvSideHost');
+    if (!el) { el = document.createElement('div'); el.id = 'tvSideHost'; document.body.appendChild(el); }
+    return el;
+  }
+  function sideHtml() {
+    var list = S.channels, h = '';
+    for (var i = 0; i < list.length; i++) {
+      var ch = list[i], cur = isCurCh(ch);
+      h += '<div class="tv-side-item' + (cur ? ' cur' : '') + '" data-act="tv-side-ch" data-i="' + i + '">' +
+        '<span class="tv-side-no">' + ('0' + (i + 1)).slice(-3) + '</span>' +
+        '<span class="tv-side-name">' + esc(ch.name) + '</span>' +
+        '<span class="tv-side-meta">' + (cur ? '播放中' : esc(ch.group || '')) + '</span></div>';
+    }
+    return '<div class="tv-side" data-stop="1">' +
+      '<div class="tv-side-head"><span>频道</span><em>' + list.length + ' 个</em></div>' +
+      '<div class="tv-side-list" id="tvSideList">' + (h || '<div class="tv-side-empty">暂无频道</div>') + '</div>' +
+      '<div class="tv-side-hint">上下 选择 · 确定 切换 · 返回 关闭</div></div>';
+  }
+  function openSide() {
+    if (!S.inTv || S.player == null) return;
+    if (S.menuOpen || S.sideOpen) return;
+    hideOsd();
+    S.sideOpen = true;
+    sideHost().innerHTML = sideHtml();
+    if (!focusSel('.tv-side-item.cur')) focusSel('.tv-side-item');
+  }
+  function closeSide(restoreFocus) {
+    if (!S.sideOpen) return;
+    S.sideOpen = false;
+    var h = document.getElementById('tvSideHost');
+    if (h) h.innerHTML = '';
+    if (restoreFocus !== false) focusSel('#video');
+  }
+  function sideMove(dir) {
+    var items = document.querySelectorAll('.tv-side-item');
+    if (!items.length) return;
+    var at = -1, cur = document.querySelector('.tv-side-item.tv-focus');
+    for (var i = 0; i < items.length; i++) if (items[i] === cur) { at = i; break; }
+    var to = at < 0 ? 0 : Math.max(0, Math.min(items.length - 1, at + dir));
+    if (to === at) return;
+    focusSel('.tv-side-item[data-i="' + to + '"]');
+  }
+  function sidePick(idx) {
+    if (idx == null) {
+      var cur = document.querySelector('.tv-side-item.tv-focus');
+      if (!cur) return;
+      idx = parseInt(cur.dataset.i, 10);
+    }
+    var ch = S.channels[idx];
+    if (!ch) return;
+    closeSide(false);
+    playChannelObj(ch);
+    showOsd(ch.name, (ch.group || '') + ' · 已切换频道');
   }
 
   // ---------- 预览小窗（静音实时预览） ----------
@@ -1622,11 +1682,13 @@
     closeDiag();
     clearDigit();
     S.menuOpen = false;
+    S.sideOpen = false;
     S.prioMenu = false;
     S.searchOpen = false;
     S.query = '';
     stopPreview();
     var mh = document.getElementById('tvMenuHost'); if (mh) mh.innerHTML = '';
+    var sh = document.getElementById('tvSideHost'); if (sh) sh.innerHTML = '';
     stopMain();
     try { rootEl().classList.remove('tv-watching'); } catch (e) {}
   }
@@ -1668,6 +1730,16 @@
   // 遥控器按键在观看态下的直通处理（由 tv.js 在导航前调用；返回 true 表示已消费）
   function remote(act, arg) {
     if (!S.inTv) return false;
+    // 左侧透明频道列表打开时：上下选择、确定切换、返回 / 左键关闭、菜单键去频道预览界面
+    if (S.sideOpen) {
+      if (act === 'up') { sideMove(-1); return true; }
+      if (act === 'down') { sideMove(1); return true; }
+      if (act === 'ok') { sidePick(); return true; }
+      if (act === 'digit') { closeSide(); handleDigit(arg); return true; }
+      if (act === 'menu') { closeSide(false); openMenu(); return true; }
+      if (act === 'left' || act === 'right' || act === 'cancel') { closeSide(); return true; }
+      return true;
+    }
     if (act === 'menu') {
       if (isEpgOpen()) { closeEpg(); return true; }
       if (isDiagOpen()) { closeDiag(); return true; }
@@ -1686,7 +1758,7 @@
       case 'down': switchChannel(1); return true;
       case 'left': switchLine(-1); return true;
       case 'right': switchLine(1); return true;
-      case 'ok': openMenu(); return true;
+      case 'ok': openSide(); return true;   // 2.6.5：确定键呼出左侧透明频道列表（不再切走频道选择页）
       default: return false;
     }
   }
@@ -1792,6 +1864,11 @@
         if (!isNaN(i) && S.channels[i]) playChannelObj(S.channels[i]);
         break;
       }
+      case 'tv-side-ch': {
+        var si2 = parseInt(t.dataset.i, 10);
+        if (!isNaN(si2)) sidePick(si2);
+        break;
+      }
       case 'tv-menu-home':
         closeDialog(); leaveToHome(); break;
       case 'tv-settings':
@@ -1847,6 +1924,8 @@
     }
   }
   function handleEscape() {
+    // 左侧透明频道列表：返回关闭列表回全屏
+    if (S.sideOpen) { closeSide(); return true; }
     // 返回键按弹层层级从高到低逐层关闭（诊断可从设置里打开，必须先关诊断再关设置）
     if (isDiagOpen()) { closeDiag(); return true; }
     if (S.dialog) { closeDialog(); return true; }
@@ -1857,7 +1936,8 @@
       if (S.player) { closeMenu(true); return true; }
       openDialog(); return true;
     }
-    if (S.inTv) { openDialog(); return true; }
+    // 2.6.5：全屏观看时返回键 → 频道预览界面（原「返回影视页？」确认框不再弹出；退出影视页用预览界面右上角「影视首页」）
+    if (S.inTv) { openMenu(); return true; }
     return false;
   }
 

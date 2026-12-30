@@ -45,7 +45,7 @@ import java.nio.charset.StandardCharsets;
  */
 public class MainActivity extends Activity {
     private static final String START_URL = "file:///android_asset/www/index.html";
-    private static final String TV_VERSION = "2.6.4";
+    private static final String TV_VERSION = "2.6.5";
     private static final int REQ_PICK_FILE = 4242;
     private WebView web;
     private volatile boolean keyPassthrough = false; // true = 输入中，方向键交还 WebView / 输入法

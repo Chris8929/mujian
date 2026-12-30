@@ -19,7 +19,7 @@
   // TV 各弹层宿主内最后聚焦的控件：关掉「设置 / 节目单 / 诊断 / 返回确认」后把焦点还回打开它的那个按钮
   // （例如从频道菜单顶栏点进「设置」，返回时回到「设置」按钮，而不是跳回正在预览/播放的频道卡片）
   var focusMem = {};
-  var OVERLAYSEL = '#tvDiagHost, #tvDialogHost, #tvSettingsHost, #tvEpgHost, #tvMenuHost';
+  var OVERLAYSEL = '#tvDiagHost, #tvDialogHost, #tvSettingsHost, #tvEpgHost, #tvMenuHost, #tvSideHost';
   var booted = false;
   var overlayOpen = false;   // 弹层打开时锁定背景页面滚动，避免遥控移动焦点把底层页面一起带走
   // 单次按键内复用几何读数，避免同一帧对上百个节点反复 getBoundingClientRect 触发强制重排
@@ -42,7 +42,7 @@
     try { if (Math.abs(scrollYNow() - lockY) > 0.5) window.scrollTo(0, lockY); } catch (e) {}
   }
   function syncOverlayLock() {
-    var on = !!doc.querySelector('#detailHost:not(:empty), #playerHost:not(:empty), #topicHost:not(:empty), #tvSettingsHost:not(:empty), #tvDialogHost:not(:empty), #tvEpgHost:not(:empty), #tvDiagHost:not(:empty), #tvMenuHost:not(:empty)');
+    var on = !!doc.querySelector('#detailHost:not(:empty), #playerHost:not(:empty), #topicHost:not(:empty), #tvSettingsHost:not(:empty), #tvDialogHost:not(:empty), #tvEpgHost:not(:empty), #tvDiagHost:not(:empty), #tvMenuHost:not(:empty), #tvSideHost:not(:empty)');
     if (on === overlayOpen) return;
     overlayOpen = on;
     root.classList.toggle('overlay-open', on);
@@ -58,6 +58,9 @@
     syncOverlayLock();
     // 按弹层层级从高到低取当前生效的作用域：诊断(120) > 返回确认(110) > 设置(100) > 节目单(95) > 频道菜单(90)
     // （诊断可以从设置里打开，两者同时在 DOM 里时以覆盖在上面的诊断为准）
+    // 观看态左侧透明频道列表（2.6.5）浮在播放器之上，打开时焦点只在列表内
+    var sb = doc.querySelector('#tvSideHost');
+    if (sb && sb.children.length) return sb;
     var diagH = doc.querySelector('#tvDiagHost');
     if (diagH && diagH.children.length) return diagH;
     var dg = doc.querySelector('#tvDialogHost');
@@ -159,7 +162,7 @@
     syncOverlayLock();
     // 先批量读几何再改 class，避免「写样式 → 读位置」触发同步重排
     var inPlayer = el.closest && el.closest('#playerHost') && !(el.closest && el.closest('.tvp-sheet-panel'));
-    var side = el.closest && el.closest('.filter-side, .tv-menu-left');
+    var side = el.closest && el.closest('.filter-side, .tv-menu-left, .tv-side-list');
     var sheet = el.closest && el.closest('.sheet, .tvp-sheet-panel');
     var er = (!noScroll && !inPlayer) ? rectOf(el) : null;
     var dy = 0, dx = 0, sideDy = 0, sr = null, scrollTop = 0, stripDx = 0;
@@ -246,6 +249,7 @@
     var sels;
     if (sc.id === 'playerHost') sels = ['#tpStage', '#playerStatus .btn', '#video', '[data-act="player-back"]', 'button'];
     else if (sc.id === 'tvMenuHost') sels = ['.tv-channel.cur', '.tv-channel', '.tv-err-btns .btn.primary', '.tv-cats .chip', '.tv-menu-headbtns button', 'button'];
+    else if (sc.id === 'tvSideHost') sels = ['.tv-side-item.cur', '.tv-side-item'];
     else if (sc.id === 'tvDialogHost') sels = ['[data-act="tv-confirm-cancel"]', 'button'];
     else if (sc.id === 'tvEpgHost') sels = ['[data-act="tv-epg-close"]', 'button'];
     else if (sc.id === 'tvDiagHost') sels = ['[data-act="tv-diag-close"]', 'button'];
