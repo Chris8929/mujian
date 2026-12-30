@@ -551,7 +551,8 @@ html.tv .tv-menu {
   background-image: radial-gradient(1100px 560px at 16% -18%, rgba(36, 132, 160, 0.24), transparent 64%);
 }
 html.tv .tv-menu-head { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
-html.tv .tv-menu-title { display: flex; align-items: baseline; font-size: 30px; font-weight: 700; letter-spacing: -0.3px; line-height: 1.15; }
+html.tv .tv-menu-title { flex: 1; min-width: 0; display: flex; align-items: baseline; font-size: 30px; font-weight: 700; letter-spacing: -0.3px; line-height: 1.15; }
+html.tv .tv-menu-head > .tv-menu-refresh { flex-shrink: 0; margin-left: 10px; padding: 8px 18px; font-size: 14.5px; }
 html.tv .tv-menu-title span { font-size: 15px; font-weight: 400; color: var(--text-3); margin-left: 12px; }
 html.tv .tv-menu-title em { font-style: normal; font-size: 13.5px; font-weight: 400; color: var(--text-3); margin-left: 14px; }
 html.tv .tv-menu-headbtns { display: flex; align-items: center; flex-shrink: 0; }
@@ -839,11 +840,39 @@ html.phone-tv .tabbar { display: grid !important; }
   html.phone-tv.tv .tv-menu-title em { display: none; }
   html.phone-tv.tv .tv-menu-headbtns { width: 100%; flex-wrap: wrap; margin-top: 8px; }
   html.phone-tv.tv .tv-menu-headbtns .btn { margin: 0 6px 6px 0; padding: 6px 10px; font-size: 12px; }
+  html.phone-tv.tv .tv-menu-head > .tv-menu-refresh { margin-left: 8px; padding: 6px 10px; font-size: 12px; }
   html.phone-tv.tv .tv-menu-hint { font-size: 11px; margin: 4px 0 8px; }
   html.phone-tv.tv .tv-menu-body { flex-direction: column; }
   html.phone-tv.tv .tv-menu-left { padding-right: 0; }
   html.phone-tv.tv .tv-menu-left .tv-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); grid-gap: 8px; }
-  html.phone-tv.tv .tv-menu-left .tv-channel .tvc-top { height: 40px; }
+  /* 频道卡片：去掉分类描述行，logo/频道名下移；「播放中」贴卡片右上角不挡 logo；播放中卡片七彩流光边框 */
+  html.phone-tv.tv .tv-menu-left .tv-channel {
+    position: relative; overflow: hidden;
+    padding: 24px 8px 15px; border-radius: 14px;
+  }
+  html.phone-tv.tv .tv-menu-left .tv-channel .tvc-top { height: 40px; margin-bottom: 8px; }
+  html.phone-tv.tv .tv-menu-left .tv-channel .tvc-meta { display: none; }
+  html.phone-tv.tv .tv-menu-left .tv-channel .tvc-cur {
+    position: absolute; top: 5px; right: 6px; z-index: 4;
+    padding: 1px 6px; border-radius: 999px; font-size: 10px; line-height: 1.45; font-weight: 700;
+    color: #04222a; background: linear-gradient(90deg, #8af2ff, #64d2ff);
+    box-shadow: 0 1px 6px rgba(100, 210, 255, 0.42);
+  }
+  html.phone-tv.tv .tv-menu-left .tv-channel.cur {
+    border-color: transparent;
+    background: rgba(100, 210, 255, 0.08);
+  }
+  html.phone-tv.tv .tv-menu-left .tv-channel.cur::before {
+    content: ''; position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+    padding: 2px; border-radius: inherit; z-index: 3; pointer-events: none;
+    background: linear-gradient(90deg, #ff3b6b, #ff9d2e, #ffe94a, #4dff9a, #38c8ff, #7b6cff, #ff4fd8, #ff3b6b);
+    background: conic-gradient(from var(--tv-rainbow), #ff3b6b, #ff9d2e, #ffe94a, #4dff9a, #38c8ff, #7b6cff, #ff4fd8, #ff3b6b);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    animation: tvRainbowSpin 3.2s linear infinite;
+  }
   html.phone-tv.tv .tv-menu-preview { display: none !important; }
   html.phone-tv.tv .sheet-mask { padding: 10px; }
   html.phone-tv.tv .sheet { width: 100%; max-height: 88vh; overflow-y: auto; padding: 18px; }
@@ -866,3 +895,7 @@ html.phone-tv .tabbar { display: grid !important; }
   html.phone-tv.tv .phone-tv-bar .btn { margin: 3px 4px; padding: 8px 12px; font-size: 13px; }
   html.phone-tv.tv .tv-live-player .player-status { font-size: 14px; padding: 10px 14px; bottom: 66px; }
 }
+
+/* 播放中频道卡片的七彩流光边框（conic-gradient 角度动画） */
+@property --tv-rainbow { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes tvRainbowSpin { to { --tv-rainbow: 360deg; } }

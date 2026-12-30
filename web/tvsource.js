@@ -649,11 +649,13 @@
       list.map(function (x) {
         var ch = x.ch, cur = isCurCh(ch);
         var badge = String(ch.name || 'TV').replace(/[^A-Za-z0-9\u4e00-\u9fa5]/g, '').slice(0, 4).toUpperCase() || 'TV';
+        var curTag = cur ? '<span class="tvc-cur">播放中</span>' : '';
         return '<div class="tv-channel' + (cur ? ' cur' : '') + '" data-act="tv-channel" data-i="' + x.idx + '" data-g="' + attr(ch.group || '') + '" data-k="' + attr((ch.group || '') + '|' + ch.name) + '">' +
           '<div class="tvc-top"><span class="tvc-badge">' + esc(badge) + '</span>' +
-          (cur ? '<span class="tvc-cur">播放中</span>' : '') +
+          (PHONE_TV ? '' : curTag) +
           (isFav(ch) ? '<span class="tvc-fav">★</span>' : '') +
           (ch.logo ? '<img src="' + attr(ch.logo) + '" alt="" onerror="this.style.display=\'none\'">' : '') + '</div>' +
+          (PHONE_TV ? curTag : '') +
           '<div class="tvc-name">' + esc(ch.name) + '</div>' +
           '<div class="tvc-meta">' + esc(ch.group) + ' · ' + ch.urls.length + ' 路备线</div>' +
           '</div>';
@@ -736,8 +738,8 @@
     var h = '<div class="tv-menu">' +
       '<div class="tv-menu-head">' +
         '<div class="tv-menu-title">TV <span>看电视</span><em>' + esc(cnt) + '</em></div>' +
+        '<button class="btn small tv-menu-refresh" data-act="tv-menu-refresh">' + (S.loading ? '刷新中…' : '↻ 刷新信号源') + '</button>' +
         '<div class="tv-menu-headbtns">' +
-          '<button class="btn small" data-act="tv-menu-refresh">' + (S.loading ? '刷新中…' : '↻ 刷新信号源') + '</button>' +
           '<button class="btn small" data-act="tv-search">🔍 找台</button>' +
           '<button class="btn small" data-act="tv-epg">📅 节目单</button>' +
           '<button class="btn small' + (updHasNews() ? ' tv-upd-has' : '') + '" data-act="tv-settings">⚙ 设置</button>' +

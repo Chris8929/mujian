@@ -11,6 +11,11 @@ struct ChangelogEntry: Identifiable {
 
 enum ChangelogData {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "1.0.3", platform: "Android 手机（含 TV 功能）", date: "2026-12-30", items: [
+            "「刷新信号源」移到标题「TV」同行右上角，找台 / 节目单 / 设置 / 影视首页排在下一行",
+            "频道卡片去掉「央视频道 · N 路备线」描述行，台标与频道名整体下移",
+            "「播放中」徽标移到卡片右上角不再遮挡台标；正在播放的频道卡片改为七彩流光边框"
+        ]),
         ChangelogEntry(version: "1.0.2", platform: "Android 手机（含 TV 功能）", date: "2026-12-30", items: [
             "底栏「电视」改为「TV」，图标与文字排版与「首页 / 我的」统一对称",
             "手机触屏语义：点频道 / 按钮即确定，点空白处即取消返回（频道菜单空白回全屏、频道列表外关闭、全屏点画面回频道菜单）"

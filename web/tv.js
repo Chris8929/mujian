@@ -248,7 +248,7 @@
   function defaultFor(sc) {
     var sels;
     if (sc.id === 'playerHost') sels = ['#tpStage', '#playerStatus .btn', '#video', '[data-act="player-back"]', 'button'];
-    else if (sc.id === 'tvMenuHost') sels = ['.tv-channel.cur', '.tv-channel', '.tv-err-btns .btn.primary', '.tv-cats .chip', '.tv-menu-headbtns button', 'button'];
+    else if (sc.id === 'tvMenuHost') sels = ['.tv-channel.cur', '.tv-channel', '.tv-err-btns .btn.primary', '.tv-cats .chip', '.tv-menu-refresh', '.tv-menu-headbtns button', 'button'];
     else if (sc.id === 'tvSideHost') sels = ['.tv-side-item.cur', '.tv-side-item'];
     else if (sc.id === 'tvDialogHost') sels = ['[data-act="tv-confirm-cancel"]', 'button'];
     else if (sc.id === 'tvEpgHost') sels = ['[data-act="tv-epg-close"]', 'button'];
