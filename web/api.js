@@ -4,6 +4,7 @@
  * - 多线路对冲：同时向最多 5 条候选线路发起请求，取最先成功者，并记住可用线路
  * - 传输层由宿主提供：Electron（preload 注入 window.mujianElectron）
  *                   Android（注入 AndroidBridge + window.__mujianNativeResult 回调）
+ *                   iOS（注入 mujianIOS + window.__mujianNativeResult 回调，平台 platform='ios'）
  *                   浏览器（降级为 fetch，可能受 CORS 限制，仅供调试）
  */
 (function () {
@@ -43,6 +44,8 @@
 
   var IS_ELECTRON = !!(window.mujianElectron && window.mujianElectron.request);
   var IS_ANDROID = typeof AndroidBridge !== 'undefined' && AndroidBridge && typeof AndroidBridge.request === 'function';
+  // iOS 原生壳（WKWebView + WKScriptMessageHandler）：注入 window.mujianIOS.request(id, method, url, body)
+  var IS_IOS = !!(window.mujianIOS && typeof window.mujianIOS.request === 'function');
 
   function appKey() {
     var c = window.MUJIAN_CONFIG || {};
@@ -109,9 +112,23 @@
     });
   }
 
+  function iosRequest(method, url, body) {
+    return new Promise(function (resolve, reject) {
+      var id = 'r' + (++seq) + '_' + Date.now();
+      pending[id] = { resolve: resolve, reject: reject };
+      try {
+        window.mujianIOS.request(id, method, url, body || '');
+      } catch (e) {
+        delete pending[id];
+        reject(e);
+      }
+    });
+  }
+
   /** 底层请求：返回 {status, text} */
   function transport(method, url, body) {
     if (IS_ELECTRON) return window.mujianElectron.request(method, url, body || '');
+    if (IS_IOS) return iosRequest(method, url, body);
     if (IS_ANDROID) return androidRequest(method, url, body);
     var opt = { method: method, headers: { 'User-Agent': UA, 'Accept-Encoding': 'identity' } };
     if (method === 'POST') {
@@ -294,7 +311,7 @@
   }
 
   window.Api = {
-    platform: IS_ELECTRON ? 'electron' : (IS_ANDROID ? 'android' : 'web'),
+    platform: IS_ELECTRON ? 'electron' : (IS_IOS ? 'ios' : (IS_ANDROID ? 'android' : 'web')),
     homeHeader: function () { return post('/v2/api/home/header'); },
     firstScreen: function () { return post('/v2/api/home/firstScreen'); },
     homeBody: function () { return post('/v2/api/home/body'); },

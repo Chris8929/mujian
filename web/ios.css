@@ -1,0 +1,18 @@
+/*
+ * 幕间 · iOS 壳样式（iPhone / iPad，仅 html.ios 下生效）
+ * 原生 WKWebView 全屏铺满（contentInsetAdjustmentBehavior = .never），由 CSS 处理刘海 / 状态栏安全区；
+ * iPad 宽屏沿用手机精简版结构（顶栏只留品牌 + 搜索、底部两栏），弹层居中限宽。
+ */
+html.ios .topbar { padding-top: calc(12px + env(safe-area-inset-top)); }
+html.ios .page { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+html.ios .nav { display: none; }
+html.ios .tabbar { display: grid !important; grid-template-columns: repeat(2, 1fr); }
+
+/* iPad 等宽屏（≥700pt）：面板不横铺整块屏幕，留白更接近手机版 */
+@media (min-width: 700px) {
+  html.ios .pp-sheet { left: 0; right: 0; margin: 0 auto; max-width: 680px; }
+  html.ios .pp-top { padding-left: calc(28px + env(safe-area-inset-left)); padding-right: calc(28px + env(safe-area-inset-right)); }
+  html.ios .pp-bottom { padding-left: calc(24px + env(safe-area-inset-left)); padding-right: calc(24px + env(safe-area-inset-right)); }
+  html.ios .pp-back { width: 44px; height: 44px; }
+  html.ios .pp-chip { height: 40px; padding: 0 16px; font-size: 14px; }
+}

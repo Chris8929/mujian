@@ -11,10 +11,13 @@
   var IS_TV = /MujianTV/.test(UA);
   // 安卓手机版精简：只留「首页 / 我的」两栏，去掉筛选页、下方搜索页及入口；
   // 顶栏搜索框保留，点开弹出下拉历史记录（TV 版与桌面端不受影响）
-  var AND_LITE = !!(window.Api && Api.platform === 'android') && !IS_TV;
+  // 手机精简版：Android 手机壳 + iOS 壳（iPhone / iPad，WKWebView 注入 mujianIOS）共用同一套「无详情页、直通播放」界面
+  var AND_LITE = !!(window.Api && (Api.platform === 'android' || Api.platform === 'ios')) && !IS_TV;
   (function applyAndroidLite() {
     if (!AND_LITE) return;
     document.documentElement.classList.add('and-lite');
+    // iOS 壳（iPhone / iPad）额外加 html.ios：安全区留白与 iPad 宽屏适配样式（web/ios.css）
+    if (Api.platform === 'ios') document.documentElement.classList.add('ios');
     var rm = document.querySelectorAll('#nav [data-s="filter"], #nav [data-s="search"], #tabbar [data-s="filter"], #tabbar [data-s="search"]');
     for (var i = 0; i < rm.length; i++) if (rm[i].parentNode) rm[i].parentNode.removeChild(rm[i]);
     // 顶栏搜索框下拉容器
@@ -503,7 +506,7 @@
     var list = tab === 0 ? S.history : S.favorites;
     var h = '<div class="mine-head"><img src="assets/logo.png" alt="幕间"><div>' +
       '<div class="ttl">好戏，这就开场</div>' +
-      '<div class="pills"><span class="pill">macOS / Windows / Android / TV</span><span class="pill mint">v' + APP_VERSION + '</span>' +
+      '<div class="pills"><span class="pill">' + (Api.platform === 'ios' ? 'macOS / Windows / Android / iOS / TV' : 'macOS / Windows / Android / TV') + '</span><span class="pill mint">v' + APP_VERSION + '</span>' +
       '<span style="font-size:12px;color:var(--text-3)">无广告 · 免登录 · 记录仅存本机</span></div></div></div>';
     h += '<div class="mine-tabs">' +
       '<button class="mt' + (tab === 0 ? ' on' : '') + '" data-act="mine-tab" data-i="0">观看历史 (' + S.history.length + ')</button>' +
@@ -807,6 +810,11 @@
     v.onwaiting = function () { if (S.player === p && p.token === token && !p.status) { p.status = '缓冲中…'; updatePlayerStatus(); } };
     v.onerror = function () { onPlayFail(p, token, url); };
 
+    if (Api.platform === 'ios') {
+      // iOS（WKWebView）：直接交给系统原生 HLS（AVPlayer）播放 m3u8；不走 MSE / hls.js，切后台与画中画交给系统
+      try { v.src = url; v.load(); v.play().catch(function () {}); } catch (e) { onPlayFail(p, token, url); }
+      return;
+    }
     if (Api.platform === 'android') {
       // Android：优先 hls.js + 原生桥载入分片（走 IPv4 的原生 HTTP 栈，比 WebView 直连更稳）；
       // 若 WebView 不支持 MSE 再退回原生 HLS
@@ -977,7 +985,10 @@
       epb.textContent = (ep && (ep.epName || ('第' + (p.epIdx + 1) + '集'))) || '选集';
     }
     var el = document.getElementById('phonePlayer');
-    if (fs && el) { var land = el.classList.contains('land'); fs.innerHTML = ppFsIcon(land) + '<span>' + (land ? '竖屏' : '全屏') + '</span>'; }
+    if (fs && el) {
+      if (ppIsPad()) fs.innerHTML = ppFsIcon(false) + '<span>全屏</span>';
+      else { var land = el.classList.contains('land'); fs.innerHTML = ppFsIcon(land) + '<span>' + (land ? '竖屏' : '全屏') + '</span>'; }
+    }
     var sub = document.getElementById('playerSub'); if (sub) sub.textContent = [ep && ep.epName, p.resName].filter(Boolean).join(' · ');
     if (ppSheetOpen) ppRenderSheet();
   }
@@ -1034,9 +1045,14 @@
     if (!AND_LITE || !ppSheetOpen) return;
     ppCloseSheet(); ppShowHud(true); ppRefresh(); ppSyncPlayIcon();
   }
+  // 原生壳桥：Android 为 window.AndroidBridge，iOS 为 window.mujianIOS（都提供 setOrientation / setFullscreen）
+  function nativeBridge() { try { return window.mujianIOS || window.AndroidBridge || null; } catch (e) { return null; } }
+  // iPad：窗口可自由缩放 / 分屏，不强制旋转窗口；「全屏」交给系统视频全屏播放器，控制层保持当前窗口布局
+  function ppIsPad() { var nb = nativeBridge(); return Api.platform === 'ios' && !!(nb && nb.idiom === 'pad'); }
   function ppIsLandscape() { return window.innerWidth > window.innerHeight; }
   function ppApplyLayout(force) {
     var el = document.getElementById('phonePlayer'); if (!el) return;
+    if (ppIsPad()) return;   // iPad：窗口尺寸由系统多任务决定，不切换横竖屏状态、不隐藏状态栏
     var land = ppIsLandscape();
     if (ppPending) {
       if (land === (ppPending === 'landscape')) { ppPending = null; clearTimeout(ppPendingTimer); }
@@ -1046,7 +1062,7 @@
     el.classList.toggle('land', land);
     if (force || ppFsState !== land) {
       ppFsState = land;
-      try { if (window.AndroidBridge && AndroidBridge.setFullscreen) AndroidBridge.setFullscreen(land); } catch (e) {}
+      try { var nbFs = nativeBridge(); if (nbFs && nbFs.setFullscreen) nbFs.setFullscreen(land); } catch (e) {}
     }
     var fs = document.getElementById('ppFs');
     if (fs) fs.innerHTML = ppFsIcon(land) + '<span>' + (land ? '竖屏' : '全屏') + '</span>';
@@ -1054,6 +1070,12 @@
   }
   function ppToggleFullscreen() {
     var el = document.getElementById('phonePlayer'); if (!el) return;
+    if (ppIsPad()) {
+      // iPad：交给系统视频全屏播放器（AVPlayerViewController 全屏，自带播放控制，退出后回到当前窗口继续播放）
+      var vpad = document.getElementById('video');
+      if (vpad && vpad.webkitEnterFullscreen) { try { vpad.webkitEnterFullscreen(); } catch (e) {} }
+      return;
+    }
     var land = ppIsLandscape() || el.classList.contains('land');
     var goingLand = !land;
     el.classList.toggle('land', goingLand);
@@ -1063,9 +1085,10 @@
     ppPendingTimer = setTimeout(function () { ppPending = null; }, 2500);
     if (ppSheetOpen) ppCloseSheet();
     try {
-      if (window.AndroidBridge) {
-        if (AndroidBridge.setFullscreen) AndroidBridge.setFullscreen(goingLand);
-        if (AndroidBridge.setOrientation) AndroidBridge.setOrientation(goingLand ? 'landscape' : 'portrait');
+      var nbTog = nativeBridge();
+      if (nbTog) {
+        if (nbTog.setFullscreen) nbTog.setFullscreen(goingLand);
+        if (nbTog.setOrientation) nbTog.setOrientation(goingLand ? 'landscape' : 'portrait');
       }
     } catch (e) {}
     var fs = document.getElementById('ppFs');
@@ -1075,13 +1098,46 @@
   function ppAfterRender() {
     clearTimeout(ppHudTimer); ppHudTimer = null; ppHudOn = false; ppSheetOpen = false; ppFsState = null; ppPending = null;
     // 播放期间交给传感器：转成横屏自动进全屏（不依赖系统自动旋转开关）
-    try { if (window.AndroidBridge && AndroidBridge.setOrientation) AndroidBridge.setOrientation('sensor'); } catch (e) {}
+    try { var nbSens = nativeBridge(); if (nbSens && nbSens.setOrientation) nbSens.setOrientation('sensor'); } catch (e) {}
     var v = document.getElementById('video');
     if (v) {
       v.addEventListener('play', ppSyncPlayIcon);
       v.addEventListener('pause', ppSyncPlayIcon);
       v.addEventListener('playing', ppSyncPlayIcon);
       v.addEventListener('ended', ppSyncPlayIcon);
+      // iPad 系统视频全屏（video.webkitEnterFullscreen）：进入即记「退出后继续播放」；全屏期间用户自己按了暂停则不续播。
+      // 时序（模拟器实测）：退出时 webkitendfullscreen 先到（此刻仍在播），约 0.4s 后系统才补发 pause 把页面内视频停住，
+      // 所以不能只在 endfullscreen 里续播——改为记下「退出后想续播」，等系统那次 pause 到来时再恢复播放。
+      function ppResumeSoon(p0, vv) {
+        if (p0._fsTimer) return;
+        p0._fsTimer = setTimeout(function () {
+          p0._fsTimer = null;
+          var p1 = S.player; if (!p1 || p1 !== p0) return;
+          if (!p1._fsWantResume || p1._fsUserPaused || vv.ended || vv.webkitDisplayingFullscreen) { ppSyncPlayIcon(); return; }
+          // 此刻还没被系统停住（仍在播）就什么都不做，保留待办等系统那次 pause 到来时再恢复
+          if (vv.paused) {
+            try { var pr = vv.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
+            p1._fsWantResume = false;
+          }
+          ppSyncPlayIcon();
+        }, 80);
+      }
+      v.addEventListener('webkitbeginfullscreen', function () { var p0 = S.player; if (p0) { p0._fsResume = true; p0._fsUserPaused = false; p0._fsPausedAt = 0; p0._fsWantResume = false; } });
+      v.addEventListener('pause', function () {
+        var p0 = S.player; if (!p0) return;
+        if (v.webkitDisplayingFullscreen && !v.ended) { p0._fsUserPaused = true; p0._fsPausedAt = Date.now(); return; }
+        if (p0._fsWantResume && !p0._fsUserPaused && !v.ended && Date.now() - p0._fsExitAt < 3000) ppResumeSoon(p0, v);
+      });
+      v.addEventListener('play', function () { var p0 = S.player; if (p0 && v.webkitDisplayingFullscreen) p0._fsUserPaused = false; });
+      v.addEventListener('webkitendfullscreen', function () {
+        var p0 = S.player;
+        if (!p0 || !p0._fsResume) { ppSyncPlayIcon(); return; }
+        if (p0._fsPausedAt && Date.now() - p0._fsPausedAt < 350) p0._fsUserPaused = false;  // 退出瞬间系统补发的 pause，不算用户暂停
+        p0._fsExitAt = Date.now();
+        p0._fsWantResume = !p0._fsUserPaused && !v.ended;
+        ppSyncPlayIcon();
+        ppResumeSoon(p0, v);   // 兜底：若系统未补发 pause（页面内视频已暂停），也照样续播
+      });
     }
     ppRefresh();
     ppApplyLayout(true);
@@ -1091,10 +1147,11 @@
     clearTimeout(ppHudTimer); ppHudTimer = null; ppHudOn = false; ppSheetOpen = false; ppFsState = null; ppPending = null;
     clearTimeout(ppPendingTimer);
     try {
-      if (window.AndroidBridge) {
-        if (AndroidBridge.setFullscreen) AndroidBridge.setFullscreen(false);
+      var nbEnd = nativeBridge();
+      if (nbEnd) {
+        if (nbEnd.setFullscreen) nbEnd.setFullscreen(false);
         // 退出播放：锁回竖屏，列表界面不再随陀螺仪转动
-        if (AndroidBridge.setOrientation) AndroidBridge.setOrientation('portrait');
+        if (nbEnd.setOrientation) nbEnd.setOrientation('portrait');
       }
     } catch (e) {}
   }
@@ -1935,6 +1992,7 @@
   var APP_VERSION = '2.1.6';
   try { if (window.mujianElectron && window.mujianElectron.version) APP_VERSION = window.mujianElectron.version; } catch (e) {}
   try { var _tv = /MujianTV\/([0-9.]+)/.exec(navigator.userAgent || ''); if (_tv) APP_VERSION = _tv[1]; } catch (e) {}
+  try { var _ios = /MujianIOS\/([0-9.]+)/.exec(navigator.userAgent || ''); if (_ios) APP_VERSION = _ios[1]; } catch (e) {}
 
   var SEC_ORDER = AND_LITE ? ['home', 'mine'] : ['home', 'filter', 'search', 'mine'];
   if (IS_TV) SEC_ORDER.push('tv');
@@ -2279,6 +2337,7 @@
       case 'pp-stage': ppToggleHud(); break;
       case 'pp-toggle': {
         var pv = document.getElementById('video');
+        if (S.player) { S.player._fsWantResume = false; }  // 用户主动点了播放/暂停：取消「退出系统全屏后续播」的待办
         if (pv) { if (pv.paused || pv.ended) { var pr = pv.play(); if (pr && pr.catch) pr.catch(function () {}); } else pv.pause(); }
         ppSyncPlayIcon();
         if (ppHudOn) ppShowHud(true);
