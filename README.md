@@ -195,6 +195,7 @@ xcrun simctl install booted ../dist/暮见.app && xcrun simctl launch booted app
 
 | 版本 | 日期 | 说明 |
 | --- | --- | --- |
+| 2.7.0（Android TV · 更新检测完全静默） | 2026-12-30 | 移除更新检测的全部自动弹窗 / 提示条，发现新版本只在「⚙ 设置」入口亮绿点，进入设置静态查看；versionCode 33 | 实体电视实测假新版本无 toast、绿点正常，恢复后无打扰 |
 | 2.6.9（Android TV · 后台更新检测） | 2026-12-30 | 启动后台静默检测 GitHub Releases 的 TV 新版本并每 2 小时复核；有新版本时「⚙ 设置」入口亮绿点（全屏看电视不打扰），设置内「版本与更新」显示最新版本号 / 日期 / 大小 / 更新说明，支持检查更新、前往下载与忽略此版本；versionCode 32 | 实体电视实测后台检测、假新版本提示与忽略流程正常，CCTV1 直播正常 |
 | 2.6.8（Android TV · 错误态上下键换台修复） | 2026-12-30 | 频道所有备线均无法连接时，上/下方向键仍保持换台作用，左/右/确定键继续操作「重试 / 切换备线 / 频道列表」；错误提示同步说明可按上/下键换台；versionCode 31 | 实体电视自定义全坏 M3U 实测错误态上下键换台与错误按钮导航正常，恢复内置源后 CCTV1 直播正常 |
 | 2.6.7 / 2.6.4 / 2.2.2 / 2.1.9（全端 · 全新星空品牌 Logo） | 2026-12-30 | 全端应用内图片与各平台图标统一换为「MJ / mujian」深蓝星空新 Logo：Web/macOS 512 圆角、macOS `AppIcon.icns`、iOS 1024、Android/TV 五档 mipmap、Windows `icon.ico`、TV `banner.png` 重绘；版本升至 Android TV 2.6.7（versionCode 30）、macOS 2.6.4（build 10）、Windows 2.2.2、Android 手机 / iOS 2.1.9（versionCode 13 / build 4）；`web/changelog.js` 与 macOS 内置更新日志同步 | 7 个产物内嵌新图标 MD5 校验与版本号回读全通过；实体电视覆盖升级 2.6.7 并验证启动页新 Logo 与直播播放正常 |

@@ -1084,15 +1084,15 @@
   }
 
   // ---------- TV 版后台更新检测（GitHub Releases / android-tv apk） ----------
-  // 启动后静默检测一次，此后每 2 小时复核；有新版本只在「设置」入口亮绿点 + 设置内展示，
-  // 全屏看电视时不弹窗打扰。设置内可手动「检查更新 / 忽略此版本 / 前往下载」。
+  // 启动后静默检测一次，此后每 2 小时复核；有新版本只在「设置」入口亮绿点 + 设置内静态展示，
+  // 全程不弹任何弹窗或 Toast 提醒。设置内可手动「检查更新 / 忽略此版本 / 前往下载」。
   var TV_VER = (function () {
     var m = /(?:^|\s)MujianTV\/([0-9]+(?:\.[0-9]+)+)/i.exec(navigator.userAgent || '');
     return m ? m[1] : '0.0.0';
   })();
   var UPD_FEED = 'https://api.github.com/repos/Chris8929/mujian/releases?per_page=30';
   var IGNORE_KEY = 'mujian.tv.ignoredUpdate';
-  var U = { phase: 'idle', latest: null, error: '', checkedAt: 0, notified: false, timer: 0 };
+  var U = { phase: 'idle', latest: null, error: '', checkedAt: 0, timer: 0 };
 
   function verCmp(a, b) {
     var x = String(a || '').replace(/^v/i, '').split(/[.\-+]/), y = String(b || '').replace(/^v/i, '').split(/[.\-+]/);
@@ -1160,7 +1160,7 @@
         ? '<button class="btn" data-act="tv-upd-open">前往下载</button>' +
           '<button class="btn" data-act="tv-upd-ignore">忽略此版本</button>'
         : (U.latest ? '<button class="btn" data-act="tv-upd-clearignore">不再忽略</button>' : '')) +
-      '</div><div class="tv-set-hint">仅检测 TV 版安装包（Mujian-*-android-tv.apk），启动后台自动检测、每 2 小时复核，不影响看电视。</div>';
+      '</div><div class="tv-set-hint">仅检测 TV 版安装包（Mujian-*-android-tv.apk），后台自动检测、每 2 小时复核；不弹窗提醒，有更新只在设置入口亮绿点。</div>';
     return h;
   }
   function syncUpdDots() {
@@ -1175,10 +1175,9 @@
       openSettings(f && f.dataset && f.dataset.act ? '[data-act="' + f.dataset.act + '"]' : null);
     }
   }
-  function checkTvUpdate(manual) {
+  function checkTvUpdate() {
     if (U.phase === 'checking') return;
     U.phase = 'checking'; U.error = '';
-    if (manual) toast('正在检查 TV 新版本…');
     refreshUpdUi();
     var feed = window.MUJIAN_TV_UPDATE_FEED; // 自测钩子：可用假 releases 数组替代 GitHub 返回
     var p = Array.isArray(feed)
@@ -1187,21 +1186,16 @@
     p.then(function (data) {
       if (data && !Array.isArray(data)) throw new Error((data && data.message) || '返回数据异常');
       U.latest = pickTvUpdate(data); U.phase = 'idle'; U.checkedAt = Date.now(); U.error = '';
-      if (updHasNews() && !U.notified && (!S.inTv || S.menuOpen || isSettingsOpen())) {
-        U.notified = true;
-        toast('发现 TV 新版本 v' + U.latest.version + '，可在「设置 → 版本与更新」查看');
-      }
       refreshUpdUi();
     }).catch(function (e) {
       U.phase = 'idle'; U.error = (e && e.message) || '网络异常';
-      if (manual) toast('检查更新失败：' + U.error);
       refreshUpdUi();
     });
   }
   function startUpdWatch() {
     if (U.timer) return;
-    setTimeout(function () { checkTvUpdate(false); }, 2500);
-    U.timer = setInterval(function () { checkTvUpdate(false); }, 2 * 3600 * 1000);
+    setTimeout(function () { checkTvUpdate(); }, 2500);
+    U.timer = setInterval(function () { checkTvUpdate(); }, 2 * 3600 * 1000);
   }
 
   // ---------- 设置弹层 ----------
@@ -2058,17 +2052,15 @@
         if (isSettingsOpen()) openSettings('[data-act="tv-settings-clearlast"]');
         break;
       case 'tv-upd-check':
-        checkTvUpdate(true);
+        checkTvUpdate();
         break;
       case 'tv-upd-ignore':
-        if (U.latest) { lsSet(IGNORE_KEY, U.latest.version); U.notified = true; }
-        toast('已忽略 v' + (U.latest ? U.latest.version : '') + '，后续不再提示');
+        if (U.latest) lsSet(IGNORE_KEY, U.latest.version);
         refreshUpdUi();
         focusSel('[data-act="tv-upd-check"]');
         break;
       case 'tv-upd-clearignore':
-        lsDel(IGNORE_KEY); U.notified = false;
-        toast('已取消忽略，可继续提示新版本');
+        lsDel(IGNORE_KEY);
         refreshUpdUi();
         focusSel('[data-act="tv-upd-check"]');
         break;
@@ -2076,7 +2068,7 @@
         var nb = bridge();
         var u = (U.latest && (U.latest.page || U.latest.url)) || '';
         if (nb && nb.openUrl && u) {
-          try { nb.openUrl(u); toast('正在打开新版本下载页'); } catch (err) { toast('无法打开浏览器，请在手机或电脑访问 GitHub 下载'); }
+          try { nb.openUrl(u); } catch (err) { toast('无法打开浏览器，请在手机或电脑访问 GitHub 下载'); }
         } else toast('当前环境不支持打开外部链接');
         break;
       }

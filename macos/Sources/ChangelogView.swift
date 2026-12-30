@@ -11,6 +11,9 @@ struct ChangelogEntry: Identifiable {
 
 enum ChangelogData {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "2.7.0", platform: "Android TV", date: "2026-12-30", items: [
+            "后台更新检测改为完全静默：发现新版本不再弹任何弹窗或提示条，只在「⚙ 设置」入口亮绿点，点击进入「设置 → 版本与更新」查看"
+        ]),
         ChangelogEntry(version: "2.6.9", platform: "Android TV", date: "2026-12-30", items: [
             "新增后台更新检测：启动后静默检查 GitHub Releases 的 TV 新版本，每 2 小时复核；发现新版本时「⚙ 设置」入口亮绿点，全屏看电视不弹窗打扰",
             "设置内新增「版本与更新」：显示当前版本、最新版本号 / 日期 / 包大小与更新说明，支持「检查更新 / 前往下载 / 忽略此版本」"
