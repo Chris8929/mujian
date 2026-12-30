@@ -30,6 +30,95 @@
     }
   })();
 
+  // iOS 折叠屏（iPhone Duo）：原生桥把窗口几何推给页面（window.mujianIOS.layout，更新时派发 mujianlayout 事件）：
+  //   { w, h, safe:{t,r,b,l}, occl:[{x,y,w,h,active}], div:[{x,y,w,h,active}], hinge:{available,status,angle}, flex }
+  // 页面把安全区 / 遮挡区 / 折叠平分带写成 html 上的 CSS 变量与类（web/ios.css）：
+  //   --mj-st/sr/sb/sl（安全区 + 未被安全区覆盖的遮挡区）、--mj-vw/vh（窗口宽高）、--mj-div-x/y/w/h（半折时的折叠带）
+  //   html.duo（折叠屏设备：布局随窗口尺寸走，不锁方向）、html.duo-fold-v / -h（半折竖带 / 横带）
+  var DUO = null;
+  (function initDuo() {
+    if (Api.platform !== 'ios') return;
+    var root = document.documentElement;
+    function px(v) { return (Math.round(v * 100) / 100) + 'px'; }
+    function setVar(k, v) { root.style.setProperty(k, px(v)); }
+    var sticky = false;
+    try { sticky = sessionStorage.getItem('mujian.duo') === '1'; } catch (e) {}
+    var state = { active: sticky, safe: { t: 0, r: 0, b: 0, l: 0 }, fold: null, hinge: null, flex: sticky, vw: 0, vh: 0 };
+    if (sticky) root.classList.add('duo');
+
+    function updateChromeVars() {
+      var tb = document.getElementById('topbar'), tab = document.getElementById('tabbar');
+      if (tb) setVar('--mj-top-h', tb.getBoundingClientRect().height);
+      if (tab) setVar('--mj-tab-h', tab.offsetHeight);
+    }
+
+    function apply(layout) {
+      if (!layout) return;
+      var hingeAvail = !!(layout.hinge && layout.hinge.available);
+      var flex = hingeAvail || !!layout.flex || sticky;
+      if (flex) {
+        sticky = true;
+        root.classList.add('duo');
+        try { sessionStorage.setItem('mujian.duo', '1'); } catch (e) {}
+      }
+      var W = +layout.w || window.innerWidth, H = +layout.h || window.innerHeight;
+      var s = layout.safe || {};
+      var st = +s.t || 0, sr = +s.r || 0, sb = +s.b || 0, sl = +s.l || 0;
+      // 遮挡区（摄像头 / 竖排状态栏等）：
+      //   ① 整块落在某一侧安全区留白内（如右侧 84pt 竖条）→ 已避开，不动；
+      //   ② 贴边（距某条边 ≤2pt）但超出安全区留白 → 并入该侧留白；
+      //   ③ 悬浮在内部的遮挡区（如 iPad 窗口顶部的多任务胶囊）→ 不撑大整侧留白，交给具体控件自身避让
+      var oc = layout.occl || [];
+      for (var i = 0; i < oc.length; i++) {
+        var r = oc[i]; if (!r.active || !(r.w > 0) || !(r.h > 0)) continue;
+        var x1 = r.x, y1 = r.y, x2 = r.x + r.w, y2 = r.y + r.h;
+        if (y2 <= st + 1 || W - x1 <= sr + 1 || H - y1 <= sb + 1 || x2 <= sl + 1) continue;
+        var dt = y1, dr = W - x2, db = H - y2, dl = x1;
+        var k = 't', mv = dt;
+        if (dr < mv) { k = 'r'; mv = dr; }
+        if (db < mv) { k = 'b'; mv = db; }
+        if (dl < mv) { k = 'l'; mv = dl; }
+        if (mv > 2) continue;
+        if (k === 't') st = Math.max(st, y2);
+        else if (k === 'r') sr = Math.max(sr, W - x1);
+        else if (k === 'b') sb = Math.max(sb, H - y1);
+        else sl = Math.max(sl, x2);
+      }
+      state.flex = flex;
+      state.hinge = layout.hinge || null;
+      state.safe = { t: st, r: sr, b: sb, l: sl };
+      state.vw = W; state.vh = H;
+      setVar('--mj-st', st); setVar('--mj-sr', sr); setVar('--mj-sb', sb); setVar('--mj-sl', sl);
+      setVar('--mj-vw', W); setVar('--mj-vh', H);
+      // 折叠平分带：仅半折（active）时生效；高大于宽 → 竖带（左右两半屏），否则横带（上下两半屏）
+      var fold = null, dv = layout.div || [];
+      for (var j = 0; j < dv.length; j++) {
+        if (dv[j].active && dv[j].w > 0 && dv[j].h > 0) { fold = dv[j]; break; }
+      }
+      state.fold = fold;
+      root.classList.toggle('duo-fold-v', !!(fold && fold.h > fold.w));
+      root.classList.toggle('duo-fold-h', !!(fold && fold.w >= fold.h));
+      setVar('--mj-div-x', fold ? fold.x : 0); setVar('--mj-div-y', fold ? fold.y : 0);
+      setVar('--mj-div-w', fold ? fold.w : 0); setVar('--mj-div-h', fold ? fold.h : 0);
+      updateChromeVars();
+      try { if (typeof S !== 'undefined' && S && S.player && typeof ppApplyLayout === 'function') ppApplyLayout(false); } catch (e) {}
+    }
+
+    window.addEventListener('mujianlayout', function (e) {
+      apply(e && e.detail ? e.detail : (window.mujianIOS && window.mujianIOS.layout));
+    });
+    window.addEventListener('resize', function () { updateChromeVars(); });
+    if (window.ResizeObserver) {
+      var ro = new ResizeObserver(function () { updateChromeVars(); });
+      var tb0 = document.getElementById('topbar'), tab0 = document.getElementById('tabbar');
+      if (tb0) ro.observe(tb0);
+      if (tab0) ro.observe(tab0);
+    }
+    DUO = { state: state, apply: apply, refresh: updateChromeVars };
+    window.mujianDuo = DUO;
+    if (window.mujianIOS && window.mujianIOS.layout) apply(window.mujianIOS.layout);
+  })();
+
   // Windows 侧栏版：Electron 桌面壳（Windows 包）生效；Android 手机 / TV / 普通浏览器不触发
   // 播放时进入左右分栏（左固定播放器 + 右 372px「边看边找」），样式全部在 side.css（html.win-side 前缀）
   var WIN_SIDE = !!(window.mujianElectron) && !IS_TV;
@@ -986,7 +1075,7 @@
     }
     var el = document.getElementById('phonePlayer');
     if (fs && el) {
-      if (ppIsPad()) fs.innerHTML = ppFsIcon(false) + '<span>全屏</span>';
+      if (ppIsFlexible()) fs.innerHTML = ppFsIcon(false) + '<span>全屏</span>';
       else { var land = el.classList.contains('land'); fs.innerHTML = ppFsIcon(land) + '<span>' + (land ? '竖屏' : '全屏') + '</span>'; }
     }
     var sub = document.getElementById('playerSub'); if (sub) sub.textContent = [ep && ep.epName, p.resName].filter(Boolean).join(' · ');
@@ -1049,10 +1138,13 @@
   function nativeBridge() { try { return window.mujianIOS || window.AndroidBridge || null; } catch (e) { return null; } }
   // iPad：窗口可自由缩放 / 分屏，不强制旋转窗口；「全屏」交给系统视频全屏播放器，控制层保持当前窗口布局
   function ppIsPad() { var nb = nativeBridge(); return Api.platform === 'ios' && !!(nb && nb.idiom === 'pad'); }
+  // 可折叠设备（iPhone Duo，html.duo）：与 iPad 一样跟随窗口尺寸布局——不强制旋转 / 不隐藏系统状态栏，
+  // 「全屏」交给系统视频全屏播放器（webkitEnterFullscreen）；半折时由 CSS 变量避让折叠带
+  function ppIsFlexible() { return ppIsPad() || document.documentElement.classList.contains('duo'); }
   function ppIsLandscape() { return window.innerWidth > window.innerHeight; }
   function ppApplyLayout(force) {
     var el = document.getElementById('phonePlayer'); if (!el) return;
-    if (ppIsPad()) return;   // iPad：窗口尺寸由系统多任务决定，不切换横竖屏状态、不隐藏状态栏
+    if (ppIsFlexible()) { if (el.classList.contains('land')) el.classList.remove('land'); return; }   // iPad / 折叠屏：窗口尺寸由系统决定，不切换横竖屏状态、不隐藏状态栏
     var land = ppIsLandscape();
     if (ppPending) {
       if (land === (ppPending === 'landscape')) { ppPending = null; clearTimeout(ppPendingTimer); }
@@ -1070,8 +1162,8 @@
   }
   function ppToggleFullscreen() {
     var el = document.getElementById('phonePlayer'); if (!el) return;
-    if (ppIsPad()) {
-      // iPad：交给系统视频全屏播放器（AVPlayerViewController 全屏，自带播放控制，退出后回到当前窗口继续播放）
+    if (ppIsFlexible()) {
+      // iPad / 折叠屏：交给系统视频全屏播放器（AVPlayerViewController 全屏，自带播放控制，退出后回到当前窗口继续播放）
       var vpad = document.getElementById('video');
       if (vpad && vpad.webkitEnterFullscreen) { try { vpad.webkitEnterFullscreen(); } catch (e) {} }
       return;
@@ -1097,8 +1189,8 @@
   }
   function ppAfterRender() {
     clearTimeout(ppHudTimer); ppHudTimer = null; ppHudOn = false; ppSheetOpen = false; ppFsState = null; ppPending = null;
-    // 播放期间交给传感器：转成横屏自动进全屏（不依赖系统自动旋转开关）
-    try { var nbSens = nativeBridge(); if (nbSens && nbSens.setOrientation) nbSens.setOrientation('sensor'); } catch (e) {}
+    // 播放期间交给传感器：转成横屏自动进全屏（不依赖系统自动旋转开关）；iPad / 折叠屏不请求旋转
+    try { var nbSens = nativeBridge(); if (nbSens && nbSens.setOrientation && !ppIsFlexible()) nbSens.setOrientation('sensor'); } catch (e) {}
     var v = document.getElementById('video');
     if (v) {
       v.addEventListener('play', ppSyncPlayIcon);
@@ -2414,7 +2506,7 @@
           // 手机版：先关选择面板；横屏全屏时返回先退回竖屏；竖屏再返回才结束播放
           if (ppSheetOpen) { ppCloseSheet(); ppShowHud(true); return true; }
           var ppe = document.getElementById('phonePlayer');
-          if (ppe && (ppe.classList.contains('land') || ppIsLandscape())) { ppToggleFullscreen(); return true; }
+          if (ppe && !ppIsFlexible() && (ppe.classList.contains('land') || ppIsLandscape())) { ppToggleFullscreen(); return true; }
           closePlayer(); renderDetailHost(); return true;
         }
         closePlayer(); renderDetailHost(); return true;

@@ -1,18 +1,147 @@
 /*
- * 幕间 · iOS 壳样式（iPhone / iPad，仅 html.ios 下生效）
+ * 幕间 · iOS 壳样式（iPhone / iPad / iPhone Duo 折叠屏，仅 html.ios 下生效）
  * 原生 WKWebView 全屏铺满（contentInsetAdjustmentBehavior = .never），由 CSS 处理刘海 / 状态栏安全区；
- * iPad 宽屏沿用手机精简版结构（顶栏只留品牌 + 搜索、底部两栏），弹层居中限宽。
+ * 原生把窗口几何写成 html 上的 CSS 变量（--mj-st/sr/sb/sl 安全区+遮挡区、--mj-vw/vh 窗口宽高、--mj-div-x/y/w/h 折叠带），
+ * 变量未注入时回退到 env(safe-area-inset-*)；iPhone Duo（html.duo）按窗口尺寸而不是设备朝向布局：
+ * 展开 / 闭合 / 旋转时窗口自由变化，半折时（html.duo-fold-v 竖带 / html.duo-fold-h 横带）内容与控件避开折叠带。
  */
-html.ios .topbar { padding-top: calc(12px + env(safe-area-inset-top)); }
-html.ios .page { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
-html.ios .nav { display: none; }
-html.ios .tabbar { display: grid !important; grid-template-columns: repeat(2, 1fr); }
+html.ios {
+  --mj-safe-t: var(--mj-st, env(safe-area-inset-top, 0px));
+  --mj-safe-r: var(--mj-sr, env(safe-area-inset-right, 0px));
+  --mj-safe-b: var(--mj-sb, env(safe-area-inset-bottom, 0px));
+  --mj-safe-l: var(--mj-sl, env(safe-area-inset-left, 0px));
+  --mj-div-x: 0px; --mj-div-y: 0px; --mj-div-w: 0px; --mj-div-h: 0px;
+  --mj-vw: 100vw; --mj-vh: 100vh; --mj-top-h: 0px; --mj-tab-h: 0px;
+}
 
-/* iPad 等宽屏（≥700pt）：面板不横铺整块屏幕，留白更接近手机版 */
+/* ---------- 普通页面：顶栏 / 内容区 / 底部两栏都避让四边安全区（含右侧 / 顶部的竖向状态栏） ---------- */
+html.ios .topbar {
+  padding-top: calc(12px + var(--mj-safe-t));
+  padding-right: calc(22px + var(--mj-safe-r));
+  padding-bottom: 12px;
+  padding-left: calc(22px + var(--mj-safe-l));
+}
+html.ios .page {
+  padding-left: calc(24px + var(--mj-safe-l));
+  padding-right: calc(24px + var(--mj-safe-r));
+  padding-bottom: calc(96px + var(--mj-safe-b));
+}
+html.ios .nav { display: none; }
+html.ios .tabbar {
+  display: grid !important;
+  grid-template-columns: repeat(2, 1fr);
+  padding-left: calc(6px + var(--mj-safe-l));
+  padding-right: calc(6px + var(--mj-safe-r));
+  padding-bottom: calc(6px + var(--mj-safe-b));
+}
+@media (max-width: 640px) {
+  html.ios .topbar {
+    padding: calc(10px + var(--mj-safe-t)) calc(14px + var(--mj-safe-r)) 10px calc(14px + var(--mj-safe-l));
+    gap: 10px; flex-wrap: wrap;
+  }
+  html.ios .page {
+    padding-left: calc(14px + var(--mj-safe-l));
+    padding-right: calc(14px + var(--mj-safe-r));
+    padding-bottom: calc(96px + var(--mj-safe-b));
+  }
+}
+
+/* ---------- 播放器 HUD / 面板：四边安全区 ---------- */
+html.ios .pp-top {
+  padding-top: calc(12px + var(--mj-safe-t));
+  padding-right: calc(14px + var(--mj-safe-r));
+  padding-left: calc(14px + var(--mj-safe-l));
+}
+html.ios .pp-bottom {
+  padding-right: calc(14px + var(--mj-safe-r));
+  padding-bottom: calc(14px + var(--mj-safe-b));
+  padding-left: calc(14px + var(--mj-safe-l));
+}
+html.ios .pp-sheet {
+  padding-left: calc(16px + var(--mj-safe-l));
+  padding-right: calc(16px + var(--mj-safe-r));
+  padding-bottom: calc(18px + var(--mj-safe-b));
+}
+html.ios .ph-load .ph-back {
+  top: calc(12px + var(--mj-safe-t));
+  left: calc(12px + var(--mj-safe-l));
+}
+
+/* 宽屏（≥700pt：iPad、Duo 展开）：面板不横铺整块屏幕，留白更接近手机版 */
 @media (min-width: 700px) {
   html.ios .pp-sheet { left: 0; right: 0; margin: 0 auto; max-width: 680px; }
-  html.ios .pp-top { padding-left: calc(28px + env(safe-area-inset-left)); padding-right: calc(28px + env(safe-area-inset-right)); }
-  html.ios .pp-bottom { padding-left: calc(24px + env(safe-area-inset-left)); padding-right: calc(24px + env(safe-area-inset-right)); }
+  html.ios .pp-top { padding-left: calc(28px + var(--mj-safe-l)); padding-right: calc(28px + var(--mj-safe-r)); }
+  html.ios .pp-bottom { padding-left: calc(24px + var(--mj-safe-l)); padding-right: calc(24px + var(--mj-safe-r)); }
   html.ios .pp-back { width: 44px; height: 44px; }
   html.ios .pp-chip { height: 40px; padding: 0 16px; font-size: 14px; }
 }
+
+/* ==========================================================================
+ * iPhone Duo 半折 · 竖折叠带（展开横屏 951×669 对折：左右两半屏）
+ * 页面内容用双栏自动平衡排版，两栏之间留出折叠带宽，正好落在折痕上；
+ * 顶栏 / 播放器 HUD / 选择面板都收进左半屏，底部两栏各占一半屏。
+ * ========================================================================== */
+html.duo-fold-v .topbar { padding-right: calc(var(--mj-vw) - var(--mj-div-x) + 16px); }
+html.duo-fold-v {
+  --mj-fold-p: max(var(--mj-safe-l), var(--mj-safe-r), 16px);
+  --mj-col-w: calc((var(--mj-vw) - 2 * var(--mj-fold-p) - var(--mj-div-w)) / 2);
+}
+html.duo-fold-v #view {
+  column-count: 2;
+  column-gap: var(--mj-div-w);
+  padding-left: var(--mj-fold-p);
+  padding-right: var(--mj-fold-p);
+  -webkit-column-count: 2;
+  -webkit-column-gap: var(--mj-div-w);
+}
+/* 每个区块整体留在同一栏内；网格 / 横滚条按栏宽排版（WebKit 多栏里不显式定宽会把网格按整幅宽度排） */
+html.duo-fold-v #view .section,
+html.duo-fold-v #view > .home-chips,
+html.duo-fold-v #view > .load-more,
+html.duo-fold-v #view > .state,
+html.duo-fold-v #view .mine-head,
+html.duo-fold-v #view .mine-tabs { -webkit-column-break-inside: avoid; break-inside: avoid; }
+html.duo-fold-v #view .grid,
+html.duo-fold-v #view .row-scroll { width: var(--mj-col-w); }
+html.duo-fold-v #view .row-scroll .card { flex: 0 0 calc((var(--mj-col-w) - 28px) / 3); }
+html.duo-fold-v .tabbar {
+  grid-template-columns: var(--mj-div-x) 1fr;
+  column-gap: var(--mj-div-w);
+  padding-left: 0; padding-right: 0;
+}
+html.duo-fold-v .pp-top { padding-right: calc(var(--mj-vw) - var(--mj-div-x) + 16px); }
+html.duo-fold-v .pp-bottom {
+  padding-right: calc(var(--mj-vw) - var(--mj-div-x) + 16px);
+  gap: 6px;
+  flex-wrap: wrap;
+}
+html.duo-fold-v .pp-bottom .pp-chip { padding: 0 12px; }
+html.duo-fold-v .pp-play { left: calc(var(--mj-div-x) / 2); }
+html.duo-fold-v .pp-sheet {
+  left: 16px; right: auto; margin: 0;
+  width: calc(var(--mj-div-x) - 32px); max-width: none;
+  padding-left: 16px; padding-right: 16px;
+}
+
+/* ==========================================================================
+ * iPhone Duo 半折 · 横折叠带（展开竖屏 669×951 对折：上下两半屏）
+ * 上半屏承载顶栏 + 可独立滚动的内容 + 底部两栏（贴在折叠带上方）；播放器画面收在上半屏、控制在下半屏。
+ * ========================================================================== */
+html.duo-fold-h body { overflow: hidden; }
+html.duo-fold-h #view {
+  height: calc(var(--mj-div-y) - var(--mj-top-h));
+  overflow-y: auto; overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding-bottom: 96px;
+}
+html.duo-fold-h .tabbar {
+  top: calc(var(--mj-div-y) - var(--mj-tab-h));
+  bottom: auto;
+  padding-bottom: 6px;
+}
+html.duo-fold-h .pp-stage { bottom: auto; height: var(--mj-div-y); }
+html.duo-fold-h .pp-play { top: calc(var(--mj-div-y) / 2); }
+html.duo-fold-h .pp-sheet { max-height: calc(100% - var(--mj-div-y) - var(--mj-div-h)); }
+/* 半折横带时状态栏在上半屏顶部，提示条放到下半屏底部附近 */
+html.duo-fold-h .toast { bottom: calc(var(--mj-safe-b) + 24px); }
