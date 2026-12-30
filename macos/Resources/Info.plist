@@ -5,9 +5,9 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>zh_CN</string>
 	<key>CFBundleDisplayName</key>
-	<string>幕间</string>
+	<string>暮见</string>
 	<key>CFBundleName</key>
-	<string>幕间</string>
+	<string>暮见</string>
 	<key>CFBundleExecutable</key>
 	<string>MuJian</string>
 	<key>CFBundleIdentifier</key>
@@ -17,7 +17,7 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>2.6.2</string>
+	<string>2.6.3</string>
 	<key>CFBundleVersion</key>
 	<string>8</string>
 	<key>MujianVariant</key>

@@ -85,7 +85,7 @@ final class AppState: ObservableObject {
     private let favoritesKey = "mujian.favorites"
     private let searchHistoryKey = "mujian.searchHistory"
 
-    /// 2.1.0 更名「幕间」：把旧前缀的本地数据（历史/收藏/搜索历史）迁到新键，只迁一次
+    /// 2.1.0 更名「暮见」：把旧前缀的本地数据（历史/收藏/搜索历史）迁到新键，只迁一次
     static func migrateLegacyDefaults() {
         let ud = AppInfo.defaults
         for (old, new) in [("yqk2.history", "mujian.history"),

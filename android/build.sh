@@ -1,17 +1,17 @@
 #!/bin/zsh
-# 幕间 · Android 版构建脚本（不依赖 Gradle / Android Studio 工程，只用 Android SDK 命令行工具）
+# 暮见 · Android 版构建脚本（不依赖 Gradle / Android Studio 工程，只用 Android SDK 命令行工具）
 # 依赖：JDK 17+、Android SDK（build-tools、platforms/android-34）
-# 用法：./build.sh            产物输出到 ../../dist/幕间-<版本>-android.apk
+# 用法：./build.sh            产物输出到 ../../dist/暮见-<版本>-android.apk
 #   密钥：优先从 ../.secrets/appkey.txt 读取 appKey 生成 web/config.js；也可通过环境变量 MUJIAN_APPKEY 传入
 #   签名：首次运行自动在 ../.secrets/ 下生成自用 keystore（不进仓库）
 set -euo pipefail
 
 ROOT="${0:A:h}"
 REPO="${ROOT:h}"
-VERSION="2.1.7"
-VERSION_CODE=11
+VERSION="2.1.8"
+VERSION_CODE=12
 DIST="$REPO/../dist"
-OUT_APK="$DIST/幕间-$VERSION-android.apk"
+OUT_APK="$DIST/暮见-$VERSION-android.apk"
 
 SDK="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 BT="$SDK/build-tools/35.0.0"

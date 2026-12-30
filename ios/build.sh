@@ -1,5 +1,5 @@
 #!/bin/zsh
-# 幕间 · iOS 版构建脚本（iPhone / iPad 通用；UIKit + WKWebView 壳，无 Xcode 工程、无第三方依赖）
+# 暮见 · iOS 版构建脚本（iPhone / iPad 通用；UIKit + WKWebView 壳，无 Xcode 工程、无第三方依赖）
 # 页面本体是共享 Web 客户端（../web，与 Android 手机版同一套「无详情页、直通播放」精简界面），
 # 原生层只做三件事：本地资源协议、HTTP 桥（mujianIOS.request，绕开 CORS）、原生 HLS 播放（WKWebView / AVPlayer）。
 #
@@ -12,8 +12,8 @@ set -euo pipefail
 
 ROOT="${0:A:h}"
 REPO="${ROOT:h}"
-VERSION="2.1.7"
-BUILD_NUM="2"
+VERSION="2.1.8"
+BUILD_NUM="3"
 BID="app.mujian.ios"
 EXE="MuJianIOS"
 DIST="$REPO/../dist"
@@ -58,15 +58,15 @@ build_sim() {
   swiftc -O -disable-sandbox -parse-as-library -swift-version 5 -sdk "$sdk" -target arm64-apple-ios15.0-simulator \
     -framework UIKit -framework WebKit \
     "$ROOT"/Sources/*.swift -o "$TMP/$EXE"
-  local app="$TMP/幕间.app"
+  local app="$TMP/暮见.app"
   assemble "$TMP/$EXE" "$app" iphonesimulator
   codesign --force --sign - --timestamp=none "$app" >/dev/null
-  rm -rf "$DIST/幕间.app"
-  cp -R "$app" "$DIST/幕间.app"
-  local out="$DIST/幕间-$VERSION-ios-simulator.zip"
+  rm -rf "$DIST/暮见.app"
+  cp -R "$app" "$DIST/暮见.app"
+  local out="$DIST/暮见-$VERSION-ios-simulator.zip"
   rm -f "$out"
-  ( cd "$TMP" && ditto -c -k --keepParent "幕间.app" "$out" )
-  echo "built(sim): $DIST/幕间.app -> $out"
+  ( cd "$TMP" && ditto -c -k --keepParent "暮见.app" "$out" )
+  echo "built(sim): $DIST/暮见.app -> $out"
 }
 
 # ---- 2. 真机未签名版（arm64）----
@@ -78,8 +78,8 @@ build_device() {
     "$ROOT"/Sources/*.swift -o "$TMP/$EXE"
   local pay="$TMP/Payload"
   mkdir -p "$pay"
-  assemble "$TMP/$EXE" "$pay/幕间.app" iphoneos
-  local out="$DIST/幕间-$VERSION-ios-unsigned.ipa"
+  assemble "$TMP/$EXE" "$pay/暮见.app" iphoneos
+  local out="$DIST/暮见-$VERSION-ios-unsigned.ipa"
   rm -f "$out"
   ( cd "$TMP" && zip -q -r -y "$out" Payload )
   echo "built(device): $out（未签名，需自签后安装）"

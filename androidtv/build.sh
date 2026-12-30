@@ -1,17 +1,17 @@
 #!/bin/zsh
-# 幕间 · Android TV 版构建脚本（独立包名 app.mujian.tv；不依赖 Gradle，只用 Android SDK 命令行工具）
+# 暮见 · Android TV 版构建脚本（独立包名 app.mujian.tv；不依赖 Gradle，只用 Android SDK 命令行工具）
 # 依赖：JDK 17+、Android SDK（build-tools、platforms/android-34）
-# 用法：./build.sh            产物输出到 ../../dist/幕间-<版本>-android-tv.apk
+# 用法：./build.sh            产物输出到 ../../dist/暮见-<版本>-android-tv.apk
 #   密钥：优先从 ../.secrets/appkey.txt 读取 appKey 生成 web/config.js；也可通过环境变量 MUJIAN_APPKEY 传入
 #   签名：与手机版共用 ../.secrets/android.keystore（首次运行自动生成，不进仓库）
 set -euo pipefail
 
 ROOT="${0:A:h}"
 REPO="${ROOT:h}"
-VERSION="2.6.2"
-VERSION_CODE=25
+VERSION="2.6.3"
+VERSION_CODE=26
 DIST="$REPO/../dist"
-OUT_APK="$DIST/幕间-$VERSION-android-tv.apk"
+OUT_APK="$DIST/暮见-$VERSION-android-tv.apk"
 
 SDK="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 BT="$SDK/build-tools/35.0.0"

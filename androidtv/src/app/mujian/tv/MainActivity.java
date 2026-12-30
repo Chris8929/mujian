@@ -35,7 +35,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
 /**
- * 幕间 · Android TV 壳（app.mujian.tv）
+ * 暮见 · Android TV 壳（app.mujian.tv）
  *
  * 与手机版（app.mujian.android）共用同一套 Web 客户端（assets/www），区别：
  * 1. UA 追加 "MujianTV/<版本>"，页面里的 web/tv.js 据此启用遥控器焦点导航与十尺样式；
@@ -45,7 +45,7 @@ import java.nio.charset.StandardCharsets;
  */
 public class MainActivity extends Activity {
     private static final String START_URL = "file:///android_asset/www/index.html";
-    private static final String TV_VERSION = "2.6.2";
+    private static final String TV_VERSION = "2.6.3";
     private static final int REQ_PICK_FILE = 4242;
     private WebView web;
     private volatile boolean keyPassthrough = false; // true = 输入中，方向键交还 WebView / 输入法

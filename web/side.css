@@ -1,5 +1,5 @@
 /*
- * 幕间 · Windows 侧栏版样式（仅 Electron 桌面壳生效：html.win-side）
+ * 暮见 · Windows 侧栏版样式（仅 Electron 桌面壳生效：html.win-side）
  * - 播放中（html.win-side.side-playing）：保留顶栏，下方左右分栏——左固定播放器 + 右 372px「边看边找」栏
  * - 无播放时与现版一致；2.6.1 窄窗自适应（专题片单换行网格、标签条折行、选集条折行+纵滚）也在此文件
  * 所有规则以 html.win-side 开头，其它端（Android 手机 / Android TV / 浏览器）加载无副作用

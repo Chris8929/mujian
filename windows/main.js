@@ -1,5 +1,5 @@
 /*
- * 幕间 · Electron 桌面壳（Windows / Linux / macOS 通用）
+ * 暮见 · Electron 桌面壳（Windows / Linux / macOS 通用）
  * - 渲染层只负责界面（web/），网络请求经主进程发出（避免 CORS，统一 UA / 防 gzip 超时）
  * - 主进程用 Node 原生 https 模块，不依赖任何第三方运行时
  */
@@ -9,7 +9,7 @@ const fs = require('fs');
 const https = require('https');
 const http = require('http');
 
-const APP_NAME = '幕间';
+const APP_NAME = '暮见';
 const DEV = !app.isPackaged;
 
 app.setName(APP_NAME);

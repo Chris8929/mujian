@@ -1,5 +1,5 @@
 /*
- * 幕间 · Electron 预加载脚本
+ * 暮见 · Electron 预加载脚本
  * 通过 contextBridge 向页面暴露最小能力：request（主进程代发 HTTP）与版本号
  */
 const { contextBridge, ipcRenderer } = require('electron');

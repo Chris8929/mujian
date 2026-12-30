@@ -1,15 +1,15 @@
 #!/bin/zsh
-# 幕间 · macOS 原生版构建脚本（SwiftUI，无 Xcode 工程、无第三方依赖）
+# 暮见 · macOS 原生版构建脚本（SwiftUI，无 Xcode 工程、无第三方依赖）
 # 用法：cd macos && ./build.sh
 # 说明：源码不含 appKey；构建时从 ../.secrets/appkey.txt（或环境变量 MUJIAN_APPKEY）读取并注入产物 Info.plist
 # 同一套源码编译一次，组装两个同号变体：
-#   幕间.app / 幕间-2.6.1-macOS-arm64.zip              （小窗版：播放时缩成小窗边播边逛）
-#   幕间·侧栏版.app / 幕间-侧栏版-2.6.1-macOS-arm64.zip （侧栏版：左侧播放 + 右侧「边看边找」，同屏常驻）
+#   暮见.app / 暮见-2.6.1-macOS-arm64.zip              （小窗版：播放时缩成小窗边播边逛）
+#   暮见·侧栏版.app / 暮见-侧栏版-2.6.1-macOS-arm64.zip （侧栏版：左侧播放 + 右侧「边看边找」，同屏常驻）
 set -euo pipefail
 ROOT="${0:A:h}"
 DIST="$ROOT/../dist"
-VERSION="2.6.2"
-BUILD_NUM="8"
+VERSION="2.6.3"
+BUILD_NUM="9"
 
 KEY="${MUJIAN_APPKEY:-}"
 if [ -z "$KEY" ] && [ -f "$ROOT/../.secrets/appkey.txt" ]; then KEY="$(tr -d '[:space:]' < "$ROOT/../.secrets/appkey.txt")"; fi
@@ -46,12 +46,12 @@ assemble() {
   codesign --force --sign - --timestamp=none "$app"
 }
 
-# 1) 主版本：幕间（小窗版）
-APP1="$DIST/幕间.app"
-assemble "$APP1" "MuJian" "mini" "幕间" "app.mujian.mac"
-# 2) 同号变体：幕间·侧栏版（独立 bundle id，可与主版本同时安装）
-APP2="$DIST/幕间·侧栏版.app"
-assemble "$APP2" "MuJianSidebar" "sidebar" "幕间·侧栏版" "app.mujian.mac.sidebar"
+# 1) 主版本：暮见（小窗版）
+APP1="$DIST/暮见.app"
+assemble "$APP1" "MuJian" "mini" "暮见" "app.mujian.mac"
+# 2) 同号变体：暮见·侧栏版（独立 bundle id，可与主版本同时安装）
+APP2="$DIST/暮见·侧栏版.app"
+assemble "$APP2" "MuJianSidebar" "sidebar" "暮见·侧栏版" "app.mujian.mac.sidebar"
 
 pack() {
   local app="$1" out="$2"
@@ -59,5 +59,5 @@ pack() {
   ditto -c -k --keepParent "$app" "$out"
   echo "built: $app -> $out"
 }
-pack "$APP1" "$DIST/幕间-$VERSION-macOS-arm64.zip"
-pack "$APP2" "$DIST/幕间-侧栏版-$VERSION-macOS-arm64.zip"
+pack "$APP1" "$DIST/暮见-$VERSION-macOS-arm64.zip"
+pack "$APP2" "$DIST/暮见-侧栏版-$VERSION-macOS-arm64.zip"

@@ -1,5 +1,5 @@
 /*
- * 幕间 · 界面逻辑（共享 Web 客户端，Electron / Android WebView / 浏览器通用）
+ * 暮见 · 界面逻辑（共享 Web 客户端，Electron / Android WebView / 浏览器通用）
  */
 (function () {
   'use strict';
@@ -705,7 +705,7 @@
       } else if (UPD.phase === 'installing') {
         h += '<div class="upd-pmsg ok">已打开系统安装界面，请按提示完成安装。</div>';
       } else if (UPD.phase === 'permission') {
-        h += '<div class="upd-pmsg warn">' + esc(UPD.msg || '请在系统设置中允许「幕间」安装未知应用，授权后返回点击「继续安装」。') + '</div>';
+        h += '<div class="upd-pmsg warn">' + esc(UPD.msg || '请在系统设置中允许「暮见」安装未知应用，授权后返回点击「继续安装」。') + '</div>';
       } else if (UPD.phase === 'error') {
         h += '<div class="upd-pmsg warn">' + esc(UPD.msg || '下载或安装失败，请重试。') + '</div>';
       }
@@ -824,10 +824,11 @@
   function renderMine() {
     var tab = mineTab();
     var list = tab === 0 ? S.history : S.favorites;
-    var h = '<div class="mine-head"><img src="assets/logo.png" alt="幕间"><div>' +
+    var h = '<div class="mine-head"><img src="assets/logo.png" alt="暮见"><div>' +
       '<div class="ttl">好戏，这就开场</div>' +
       '<div class="pills"><span class="pill">' + (Api.platform === 'ios' ? 'macOS / Windows / Android / iOS / TV' : 'macOS / Windows / Android / TV') + '</span><span class="pill mint">v' + APP_VERSION + '</span>' +
       (updSupported() ? '<button class="' + updBtnClass() + '" id="updBtn" data-act="check-update">' + esc(updLabel()) + '</button>' : '') +
+      '<button class="cl-btn" data-act="open-changelog">更新日志</button>' +
       '<span class="upd-note">无广告 · 免登录 · 记录仅存本机</span></div></div></div>';
     h += '<div class="mine-tabs">' +
       '<button class="mt' + (tab === 0 ? ' on' : '') + '" data-act="mine-tab" data-i="0">观看历史 (' + S.history.length + ')</button>' +
@@ -2313,7 +2314,7 @@
   }
 
   // ---------- 路由与渲染 ----------
-  var APP_VERSION = '2.1.7';
+  var APP_VERSION = '2.1.8';
   try { if (window.mujianElectron && window.mujianElectron.version) APP_VERSION = window.mujianElectron.version; } catch (e) {}
   try { var _tv = /MujianTV\/([0-9.]+)/.exec(navigator.userAgent || ''); if (_tv) APP_VERSION = _tv[1]; } catch (e) {}
   try { var _ios = /MujianIOS\/([0-9.]+)/.exec(navigator.userAgent || ''); if (_ios) APP_VERSION = _ios[1]; } catch (e) {}
@@ -2691,6 +2692,10 @@
       case 'upd-later': updClose(); break;
       case 'upd-retry': updClose(); checkUpdate(true); break;
       case 'upd-mask': if (e.target === t) updClose(); break;
+      // ---------- 更新日志（全端） ----------
+      case 'open-changelog': if (window.MujianChangelog) window.MujianChangelog.open(); break;
+      case 'cl-close': if (window.MujianChangelog) window.MujianChangelog.close(); break;
+      case 'cl-mask': if (e.target === t && window.MujianChangelog) window.MujianChangelog.close(); break;
       default: break;
     }
     if (act !== 'card' && t.closest('.sheet-mask') && e.target === t) { /* mask 已处理 */ }
@@ -2730,6 +2735,7 @@
     if (e.key !== 'Escape') return;
     // 侧栏搜索框内按 Esc 由输入框自己消费（清空搜索或失焦），不退出播放
     if (WIN_SIDE && e.target && e.target.id === 'sbSearch') return;
+    if (document.getElementById('clModal')) { if (window.MujianChangelog) window.MujianChangelog.close(); return; }
     if (closeSearchDrop()) return;
     if (window.TvSource && window.TvSource.escape && window.TvSource.escape()) return;
     if (rootTvBack()) return;

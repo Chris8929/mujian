@@ -1,5 +1,5 @@
 /*
- * 幕间 · 电视版 TV 信号源（仅 Android TV 壳 MujianTV UA 下启用）
+ * 暮见 · 电视版 TV 信号源（仅 Android TV 壳 MujianTV UA 下启用）
  * - 右上角 TV 标签进入即全屏「看电视」界面（顶栏 / 底栏收起隐藏），上次频道优先，其次第一个频道
  * - 观看态遥控：上下 换台、左右 换片源（备线）、菜单键/确定键 调出频道菜单、返回键 确认是否返回影视页
  * - 频道菜单：左侧分类 + 频道网格，右侧预览小窗：焦点停在频道约 0.8s 后自动静音预览，确定键进全屏播放
@@ -764,6 +764,8 @@
       '<button class="btn" data-act="tv-backup-pick">从文件恢复</button>' +
       '<button class="btn" data-act="tv-diag">播放诊断</button></div>' +
       '<div class="tv-set-hint">备份写入应用私有目录，无需存储权限；含信号源、启动优先级、收藏、最近观看与好频道记录。</div></div>' +
+      '<div class="tv-set-cat"><span class="tv-set-cat-tag">更新日志</span><span class="tv-set-cat-line"></span></div>' +
+      '<div class="tv-set-row"><div class="tv-cl">' + ((window.MujianChangelog && window.MujianChangelog.tvHtml()) || '') + '</div></div>' +
       '<div class="tv-set-btns" style="margin-top:20px">' +
       '<button class="btn" data-act="tv-settings-clearlast">清除上次频道</button>' +
       '<button class="btn" data-act="tv-settings-close">关闭</button></div>' +

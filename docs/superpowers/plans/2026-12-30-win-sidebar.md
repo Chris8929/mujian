@@ -14,7 +14,7 @@
 
 - 所有新逻辑只在 `WIN_SIDE` 为真时进入；`AND_LITE`、`IS_TV` 分支不动。
 - 不写 `S.detail / S.search / S.channel / S.topic`；侧栏只用 `SB`。
-- 版本号 2.2.0（package.json / preload.js / build.sh / patch-exe.mjs，PE 四段 2,2,0,6）；产物 `dist/幕间-2.2.0-windows-x64.zip`。
+- 版本号 2.2.0（package.json / preload.js / build.sh / patch-exe.mjs，PE 四段 2,2,0,6）；产物 `dist/暮见-2.2.0-windows-x64.zip`。
 - 中文文案与设计逐字一致：「边看边找」「点影片看详情，播放即换片」「搜影片、演员…」「热门推荐」「‹ 返回列表」「换片」「播放 第N集」「已经到底啦」「没有找到相关影片，换个关键词试试」「该线路暂无剧集，换一条线路试试」「暂时没有可用播放源，请稍后再试」。
 
 ## 审查重点（最可能出问题的输入）
@@ -82,9 +82,9 @@
 - [ ] 进入播放：`.sw-root`、`html.win-side.side-playing`、`S.detail` 清空、`#detailHost` 空、左播放器起播、右栏推荐。
 - [ ] 右栏：推荐→侧栏详情（左不断播）→切线路→点集换片→右栏回列表；频道 tab/子分类/排序/加载更多；搜索/空结果/清空；收藏进「我的」。
 - [ ] 返回与导航（审查重点 1–4）；窄窗 1000×680 布局（审查重点 5）；截图核对。
-- [ ] `windows/build.sh` 产出 `dist/幕间-2.2.0-windows-x64.zip`，检查 PE 版本与 zip 内 `web/side.css`。
+- [ ] `windows/build.sh` 产出 `dist/暮见-2.2.0-windows-x64.zip`，检查 PE 版本与 zip 内 `web/side.css`。
 
 ### Task 6: 文档与提交
 
-- [ ] `README.md`、`docs/关键信息-幕间.md`（Windows 2.2.0、新节、验证条、版本记录）；资料库《关键信息》覆盖同步。
+- [ ] `README.md`、`docs/关键信息-暮见.md`（Windows 2.2.0、新节、验证条、版本记录）；资料库《关键信息》覆盖同步。
 - [ ] 本地 commit（不推 GitHub），追加 `.workbuddy/memory` 日志。

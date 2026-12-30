@@ -1,8 +1,8 @@
-# 幕间 · MuJian
+# 暮见 · MuJian
 
 > 好戏，这就开场。
 
-「幕间」是一个多端影视聚合客户端：**macOS 原生（SwiftUI + AVPlayer）**、**Windows（Electron）**、**Android 手机 / Android TV（WebView + 原生 HTTP 桥）**、**iOS / iPadOS（iPhone / iPad / iPhone Duo 折叠屏通用，WKWebView + 原生 HTTP 桥 + 系统原生 HLS 播放）** 同源，界面统一为深色剧场风，主打三件事：**无广告、免登录、记录只存本机**。
+「暮见」是一个多端影视聚合客户端：**macOS 原生（SwiftUI + AVPlayer）**、**Windows（Electron）**、**Android 手机 / Android TV（WebView + 原生 HTTP 桥）**、**iOS / iPadOS（iPhone / iPad / iPhone Duo 折叠屏通用，WKWebView + 原生 HTTP 桥 + 系统原生 HLS 播放）** 同源，界面统一为深色剧场风，主打三件事：**无广告、免登录、记录只存本机**。
 
 本项目是个人自用的学习型重写：接口协议与后端服务均属于第三方，本项目只提供客户端实现，不提供任何片源、不搭建服务端、不收集任何用户数据。
 
@@ -15,7 +15,7 @@
 - **筛选**：频道 / 地区 / 年份 / 排序组合查找（Android 手机版已精简，见下）
 - **搜索**：搜索历史、大家都在搜、热门频道；结果分页（Android 手机版已精简，见下）
 - **详情**：海报、评分、标签、简介展开、导演/主演；多线路切换、选集、猜你喜欢换一批、本地收藏
-- **macOS 双版本（2.6.0）**：主版本「幕间」播放时可随时点顶栏「小窗」缩为右下角可拖动小窗，同一播放器不断播；小窗只有播放/暂停、标题、放大、关闭，点击画面切换播放/暂停；小窗期间主界面可正常滚动、筛选、搜索、看其他影片详情，点「立即播放 / 选集」直接在小窗换片续播；开始播放自动收起详情、全屏「返回」一步回列表。同号变体「幕间·侧栏版」左侧固定播放画面、右侧「边看边找」栏（热门推荐 / 频道分类 / 搜索 + 侧栏内影片详情、线路与选集），同屏一直可见，点播放即换片；两个应用同源码同版本号 2.6.0，独立 Bundle ID 可同时安装，共用本地历史 / 收藏
+- **macOS 双版本（2.6.0）**：主版本「暮见」播放时可随时点顶栏「小窗」缩为右下角可拖动小窗，同一播放器不断播；小窗只有播放/暂停、标题、放大、关闭，点击画面切换播放/暂停；小窗期间主界面可正常滚动、筛选、搜索、看其他影片详情，点「立即播放 / 选集」直接在小窗换片续播；开始播放自动收起详情、全屏「返回」一步回列表。同号变体「暮见·侧栏版」左侧固定播放画面、右侧「边看边找」栏（热门推荐 / 频道分类 / 搜索 + 侧栏内影片详情、线路与选集），同屏一直可见，点播放即换片；两个应用同源码同版本号 2.6.0，独立 Bundle ID 可同时安装，共用本地历史 / 收藏
 - **电视版**：独立的 Android TV 应用（包名 `app.mujian.tv`，`LEANBACK_LAUNCHER` + 320×180 banner + 十尺大字号界面）；遥控器方向键做空间焦点导航（自动滚动到焦点），确定键点击 / 播放暂停，左右键快进快退 10 秒，返回键逐层退出；顶栏含「TV」标签，进入即全屏「看电视」界面（顶栏/底栏收起隐藏）：上下键换台、左右键换片源（备线）、菜单键/确定键调出频道菜单、返回键确认是否返回影视页；频道菜单左侧按分类展示自定义 M3U 信号源里的直播频道（同分类同名频道多条地址自动归并为备线），右侧小窗对焦点停留的频道约 0.8s 后自动静音预览；「⚙ 设置」可修改信号源、选择启动优先级（影视优先 / TV 优先）；
 - **电视版增强（2.5.0）**：频道卡片长按确定键收藏 / 取消收藏（★ 置顶「收藏」分类），看过的频道自动进「◷ 最近」；菜单头「🔍 找台」支持按频道名实时搜索；观看态数字键 0–9 直接选台（1.5 秒自动跳台 + OSD）；起播后「不报错但一直缓冲」的二次看门狗（以解码帧数是否推进为准，连续 15 秒无画面推进自动切下一条备线）；设置支持多个信号源切换、导入本地 M3U 文件（≤2MB，缓存到本机）、可选 XMLTV EPG 节目单地址、设置备份导出 / 恢复（应用私有目录，无需存储权限）、播放诊断（当前线路 / 分辨率 / 最近错误事件）；EPG 仅在打开频道菜单或节目单时按需加载，不常驻轮询、不影响影视播放
 - **macOS 小窗进度条（2.6.2）**：小窗版小窗底部新增细进度条（3pt 轨道，可点击跳转、可按住拖动），拖动时显示时间气泡；不改变小窗紧凑外观，不恢复原生大控制条
@@ -28,7 +28,7 @@
 - **安卓手机版精简（2.1.2）**：Android 手机版去掉「筛选」「搜索」两个独立页面及底栏入口（与首页频道 / 子分类 / 排序标签功能重复），底部只留「首页 / 我的」两栏；首页顶部频道标签、频道子分类、排序标签条在选中刷新后保持原来的横向滚动位置（加载中也保留标签条、不再弹回最左端）。仅 `app.mujian.android` 生效，Windows、Android TV 与 macOS 版不受影响
 - **安卓手机版顶栏搜索下拉（2.1.3）**：保留顶栏搜索框，点击弹出下拉显示搜索历史（最多 16 条、重复搜索置顶，可清空），输入时按关键字过滤历史；点历史项、回车或「搜索」直接出结果（结果页不再有独立输入区，带「‹ 返回」）；返回键先收下拉、再回来源页（首页或「我的」）。底栏仍只有「首页 / 我的」，筛选 / 搜索独立页仍不提供；仅 `app.mujian.android` 生效
 - **安卓手机版直通播放与全屏播放器（2.1.4）**：手机版取消详情页——点任意卡片（首页 / 搜索 / 我的历史）不展示详情介绍，直接用排位第一的视频源和第一档清晰度起播（加载中可返回取消）；点一次画面出现 HUD：片名与集数·清晰度在左上、暂停/播放大圆钮在视频正中、底部胶囊显示「线路 / 清晰度 / 选集 / 全屏」，不操作 1 秒全部隐藏；竖屏点胶囊弹出「视频源与清晰度」面板可切换线路、清晰度与选集（有多个时）；横屏自动沉浸式全屏（隐藏状态栏 / 导航栏、铺进刘海区），竖屏点「全屏」自动切横屏，横屏点「竖屏」回竖屏；返回键依次关面板 → 退全屏 → 结束播放。仅 `app.mujian.android` 生效
-- **安卓手机版「我的」头部（2.1.5）**：幕间图标在左，标题「好戏，这就开场」、平台 / 版本标签与「无广告 · 免登录 · 记录仅存本机」描述排在图标右侧并按宽度自动换行（此前整块折到图标下方、图标右侧大片空白）；仅 `app.mujian.android` 生效
+- **安卓手机版「我的」头部（2.1.5）**：暮见图标在左，标题「好戏，这就开场」、平台 / 版本标签与「无广告 · 免登录 · 记录仅存本机」描述排在图标右侧并按宽度自动换行（此前整块折到图标下方、图标右侧大片空白）；仅 `app.mujian.android` 生效
 - **安卓手机版缓冲背景与竖屏锁定（2.1.6）**：加载 / 缓冲界面（点卡片后的加载遮罩、解析地址、起播缓冲、播放中重缓冲）背景改为当前影片的展示图（铺满、轻模糊压暗），不再是一整片灰黑底，开始播放后淡出；应用界面（首页 / 我的 / 搜索结果）锁定竖屏不随陀螺仪转动，播放器打开期间跟随传感器——横持手机自动横屏沉浸全屏（即使系统关闭了自动旋转），退出播放回到竖屏锁定。仅 `app.mujian.android` 生效
 - **安卓版 / iOS 版「检查更新」（2.1.6 增补）**：两个手机版共用的「我的」页版本标签旁新增「检查更新」按钮（`data-act="check-update"`，仅 `html.and-lite` 的 Android / iOS 显示）。手动点选后经原生 HTTP 桥拉取 GitHub Releases（`https://api.github.com/repos/Chris8929/mujian/releases?per_page=30`），按安装包命名挑出本平台比当前版本新的最高版本——Android 认 `Mujian-<版本>-android.apk`、iOS 认 `Mujian-<版本>-ios-unsigned.ipa`（`pickUpdate()` 只比前 3 段数字版本号），无更新 toast「已是最新版本 v2.1.6」并在按钮上保留「已是最新 v2.1.6」；有更新则按钮变为高亮「发现新版本 v2.1.7」并弹出更新卡片（版本号、当前版本、安装包大小、发布日期、Release 更新说明）：**Android** 点「下载并安装」→ 应用内下载 apk（弹窗进度条 + 百分比 + 已下载 / 总大小，后台线程写 `.part` 临时文件完成后改名，失败自动重试最多 3 次）→ 未授予「安装未知应用」时自动跳到系统授权页并提示「授权后返回点击继续安装」→ 授权后点「继续安装」（或下载完成自动）经应用自带的 `UpdateProvider`（`content://app.mujian.android.update/<apk>`）调起系统安装器「更新」；**iOS** 无法自装 ipa，点「前往下载」调 `mujianIOS.openUrl` 用 Safari 打开 GitHub 发布页下载（弹窗底部有说明）；更新弹窗在 iPhone Duo 半折时自动收进单侧半屏（竖带在左半屏 / 横带在上半屏）不压折痕。**启动后台自动检查（2.1.6 增补）**：`enterApp()` 进入主界面 1.5s 后（`UPD.auto` 只跑一次）调用 `checkUpdate(false)` 静默拉取 GitHub Releases，不弹窗不 toast；无更新/失败只静默改变按钮状态，有更新时 `UPD.phase='available'`、`UPD.dot=true`，底部「我的」页签图标右上角亮起高亮绿点（`#tabDot.tab-dot.on`，8px 圆点 `#35e07c` + 绿色光晕 + 1.6s 呼吸脉动，`pointer-events:none` 不挡点击；样式在 `style.css`；标签结构在 `index.html` 的「我的」按钮内）；用户点进「我的」页签（`go('mine')` / `render()` 检测到 `S.section==='mine'`）绿点自动熄灭，同时「我的」页里的按钮已高亮「发现新版本 vX」，点它打开更新弹窗继续下载 / 前往下载
 - **iOS 版（iPhone / iPad / iPhone Duo 通用，2.1.6）**：界面与 Android 手机版同一套「无详情页、直通播放」精简 Web 客户端（`html.and-lite.ios`，底栏两栏「首页 / 我的」，顶栏搜索保留下拉历史），原生壳为 UIKit + WKWebView（无 Xcode 工程、无第三方依赖），本地资源走自定义协议 `mujian://localhost/`、接口请求走 `window.mujianIOS.request` 原生桥（URLSession，绕开 CORS）；视频交给系统原生 HLS/AVPlayer 直接播放（不走 hls.js/MSE）：点卡片直接起播第一条可播线路，点画面出 HUD（片名+集数·清晰度左上、暂停钮正中、线路 / 清晰度 / 选集 / 全屏胶囊），1 秒自动隐藏，面板切线路 / 清晰度 / 选集后原进度续播；iPhone 竖屏锁定，播放中跟随传感器——横持自动转横屏沉浸全屏、点「全屏 / 竖屏」切换、退出播放回首页恢复竖屏；iPad 适配窗口化多任务（`UIDeviceFamily [1,2]`、不强制旋转、安全区顶栏与底栏内边距、宽面板居中限宽 680），「全屏」交给系统视频全屏播放器（AVPlayerViewController 全屏，自带控制），退出全屏自动回到页面续播；iPhone Duo 折叠屏适配（iOS 27.1+）：原生用 `UIHingeInteraction` 检测铰链（检测到即置 `flexibleDevice`，不锁方向 / 不请求旋转、不隐藏系统状态栏），并把窗口几何、四边安全区、遮挡区（摄像头 / 竖向状态栏）、铰链状态与折叠平分带（保留区域）经 `window.mujianIOS.layout` + `mujianlayout` 事件推给页面；页面把它们写成 `html` 上的 CSS 变量（`--mj-st/sr/sb/sl`、`--mj-div-x/y/w/h`）与类（`html.duo`、`html.duo-fold-v` 竖折叠带 / `html.duo-fold-h` 横折叠带），布局只跟窗口尺寸走而不假设设备朝向：闭合外屏 / 展开 / 旋转时顶栏、搜索、网格、底栏、播放器 HUD 与面板都避让安全区与遮挡区；半折竖带（展开横屏左右对折）时页面内容自动排成左右两栏、中间留出折叠带宽（整块 section / 网格不跨折痕），顶栏与播放器 HUD / 面板 / 中央播放钮收进左半屏、底栏两钮各占一半屏；半折横带（展开竖屏上下对折）时顶栏 + 独立滚动内容 + 底栏（贴折痕上方）都在上半屏，播放器画面在上半屏、控制胶囊与选择面板在下半屏；「全屏」在 Duo 上与 iPad 同分支：交给系统视频全屏播放器（`webkitEnterFullscreen`），退出自动续播；「我的」平台标签显示 `macOS / Windows / Android / iOS / TV` 与版本 `v2.1.6`；包名 `app.mujian.ios`，支持 iOS / iPadOS 15.0 及以上（arm64）
@@ -45,7 +45,7 @@ mujian/
 ├─ macos/               macOS 原生版（SwiftUI，无 Xcode 工程、无第三方依赖）
 │   ├─ Sources/*.swift  界面 + 数据 + 播放器（HlsPicker 选路；SidebarBrowse 仅侧栏版启用）
 │   ├─ Resources/       Info.plist / AppIcon.icns / Logo.png
-│   └─ build.sh         swiftc 一次 → dist/幕间.app + dist/幕间·侧栏版.app → 两个 zip
+│   └─ build.sh         swiftc 一次 → dist/暮见.app + dist/暮见·侧栏版.app → 两个 zip
 ├─ web/                 各端共享的 Web 客户端（Windows / Android / Android TV 的界面本体）
 │   ├─ index.html  style.css  app.js
 │   ├─ tv.css  tv.js    仅电视版生效：十尺样式 + 遥控器空间焦点导航（UA 含 MujianTV 时启用）
@@ -67,12 +67,12 @@ mujian/
 ├─ androidtv/           Android TV 壳（包名 app.mujian.tv，LEANBACK_LAUNCHER + banner）
 │   ├─ src/…/tv/MainActivity.java  拦截遥控器方向/确定/媒体键 → __mujianRemote()，输入时按键直通输入法
 │   ├─ res/drawable-xhdpi/banner.png  320×180 电视横幅
-│   └─ build.sh         同手机版的工具链，产物 dist/幕间-2.6.2-android-tv.apk
+│   └─ build.sh         同手机版的工具链，产物 dist/暮见-2.6.2-android-tv.apk
 ├─ ios/                 iOS / iPadOS 壳（UIKit + WKWebView，无 Xcode 工程，包名 app.mujian.ios，可执行 MuJianIOS）
 │   ├─ Sources/App.swift  AppDelegate/SceneDelegate + LocalFileHandler（mujian:// 本地资源）+ WebViewController（桥、方向、状态栏、自测钩子）
 │   ├─ Resources/       Info.plist（UIDeviceFamily [1,2]、iPhone/iPad 方向）/ Assets.xcassets（AppIcon + 启动背景色）
 │   └─ build.sh         swiftc → actool 图标 → 模拟器 .app + zip / 真机 arm64 未签名 .ipa
-├─ docs/关键信息-幕间.md  协议/签名/接口清单/版本记录
+├─ docs/关键信息-暮见.md  协议/签名/接口清单/版本记录
 └─ .secrets/            本地密钥（被 gitignore，不入库）
 ```
 
@@ -101,21 +101,21 @@ mkdir -p .secrets && printf '%s' '<你的appKey>' > .secrets/appkey.txt
 ```sh
 cd macos && ./build.sh
 # 产物（版本同号 2.6.2，独立 Bundle ID，可并存）：
-#   dist/幕间.app              dist/幕间-2.6.2-macOS-arm64.zip          （小窗版）
-#   dist/幕间·侧栏版.app       dist/幕间-侧栏版-2.6.2-macOS-arm64.zip   （侧栏版）
-cp -R ../dist/幕间.app ../dist/幕间·侧栏版.app /Applications/
-open /Applications/幕间.app
-open /Applications/幕间·侧栏版.app
+#   dist/暮见.app              dist/暮见-2.6.2-macOS-arm64.zip          （小窗版）
+#   dist/暮见·侧栏版.app       dist/暮见-侧栏版-2.6.2-macOS-arm64.zip   （侧栏版）
+cp -R ../dist/暮见.app ../dist/暮见·侧栏版.app /Applications/
+open /Applications/暮见.app
+open /Applications/暮见·侧栏版.app
 ```
 
 ### 2. Windows（x64）
 
 ```sh
 cd windows && ./build.sh
-# 产物：dist/幕间-2.2.0-windows-x64.zip（解压后双击 幕间.exe）
+# 产物：dist/暮见-2.2.0-windows-x64.zip（解压后双击 暮见.exe）
 ```
 
-- 脚本可在 macOS/Linux/Windows 上直接出 Windows 包：拉取 Electron 官方 `win32-x64` 预编译包，把 `electron.exe` 改名 `幕间.exe`，
+- 脚本可在 macOS/Linux/Windows 上直接出 Windows 包：拉取 Electron 官方 `win32-x64` 预编译包，把 `electron.exe` 改名 `暮见.exe`，
   配置写入 `resources/app`，再用纯 JS 的 `resedit` 改 PE 图标与版本信息，最后用 Python `zipfile` 打包（UTF-8 文件名）。
 - 开发调试：`cd windows && npm i && npx electron .`（本机沙盒里跑可加 `--no-sandbox`）。
 
@@ -125,8 +125,8 @@ cd windows && ./build.sh
 
 ```sh
 cd android && ./build.sh
-# 产物：dist/幕间-2.1.6-android.apk
-adb install -r ../dist/幕间-2.1.6-android.apk
+# 产物：dist/暮见-2.1.6-android.apk
+adb install -r ../dist/暮见-2.1.6-android.apk
 ```
 
 - 首次运行会在 `.secrets/` 生成自用签名 keystore（`android.keystore` 与口令 `android.pass`），换机器请保留或重新生成（重签需卸载旧包）。
@@ -136,8 +136,8 @@ adb install -r ../dist/幕间-2.1.6-android.apk
 
 ```sh
 cd androidtv && ./build.sh
-# 产物：dist/幕间-2.6.2-android-tv.apk（与手机版包名不同，可同时安装；共用同一套签名证书）
-adb install -r ../dist/幕间-2.6.2-android-tv.apk
+# 产物：dist/暮见-2.6.2-android-tv.apk（与手机版包名不同，可同时安装；共用同一套签名证书）
+adb install -r ../dist/暮见-2.6.2-android-tv.apk
 ```
 
 - 视觉：参照 Apple HIG / tvOS 深色界面的十尺 UI —— 深色底 + 圆角分组面板 + 胶囊分段导航 + 半透明材质顶栏（旧内核自动回退实色）；焦点卡片放大 1.055 倍并带青色光环；启动固定进首页。
@@ -171,11 +171,11 @@ adb install -r ../dist/幕间-2.6.2-android-tv.apk
 ```sh
 cd ios && ./build.sh            # 模拟器版 + 真机未签名版；也可 ./build.sh sim 或 ./build.sh device
 # 产物：
-#   dist/幕间.app                        模拟器版（xcrun simctl install <UDID> dist/幕间.app）
-#   dist/幕间-2.1.6-ios-simulator.zip    模拟器版压缩包（Apple Silicon Mac 的 iOS 模拟器）
-#   dist/幕间-2.1.6-ios-unsigned.ipa     真机未签名 ipa（arm64，需自签后安装）
+#   dist/暮见.app                        模拟器版（xcrun simctl install <UDID> dist/暮见.app）
+#   dist/暮见-2.1.6-ios-simulator.zip    模拟器版压缩包（Apple Silicon Mac 的 iOS 模拟器）
+#   dist/暮见-2.1.6-ios-unsigned.ipa     真机未签名 ipa（arm64，需自签后安装）
 xcrun simctl boot "iPhone 17" && open -a Simulator
-xcrun simctl install booted ../dist/幕间.app && xcrun simctl launch booted app.mujian.ios
+xcrun simctl install booted ../dist/暮见.app && xcrun simctl launch booted app.mujian.ios
 ```
 
 - 真机安装：ipa 未签名（仓库不含证书），用 AltStore / Sideloadly 等以自备 Apple ID 自签后安装；正式分发需在 Xcode 里配置自己的 Team 重签。
@@ -195,9 +195,10 @@ xcrun simctl install booted ../dist/幕间.app && xcrun simctl launch booted app
 
 | 版本 | 日期 | 说明 |
 | --- | --- | --- |
-| 2.1.6（iOS） | 2026-12-30 | 新增 iOS / iPadOS 版（iPhone 与 iPad 通用，包名 `app.mujian.ios`，可执行 `MuJianIOS`）：① 新工程 `ios/`——UIKit + WKWebView 壳（无 Xcode 工程 / 无第三方依赖），`mujian://localhost/` 自定义协议映射包内 `www/`（`LocalFileHandler`），`window.mujianIOS` 注入桥（`version` / `idiom` / `request` / `setOrientation` / `setFullscreen`）经 `postMessage` 交原生，URLSession（ephemeral、UA `Dart/3.1 (dart:io)`、`Accept-Encoding: identity`）发请求后 base64 回传 `window.__mujianNativeResult`；② 页面复用 Android 手机版精简界面（`html.and-lite.ios`，两栏底栏、顶栏搜索下拉历史、无详情页直通播放），`api.js` 新增 `IS_IOS` / `Api.platform='ios'`，`app.js` 的 `startPlayback` 在 iOS 直接 `v.src = master.m3u8` 走系统原生 HLS/AVPlayer（不走 hls.js/MSE）；`web/ios.css` 补安全区顶栏 / 底栏、两栏 tabbar、iPad 宽面板限宽 680；③ iPhone 竖屏锁定、播放器打开时 `setOrientation('sensor')` 横持自动转横屏沉浸全屏、点「全屏 / 竖屏」由 `AppDelegate.orientationMask` + iOS 16+ `requestGeometryUpdate` 真实旋转窗口；状态栏 / Home 指示条随全屏隐藏；④ iPad 适配：`UIDeviceFamily [1,2]`（不再以 iPhone 兼容模式运行）、iPadOS 26+ 窗口可自由缩放 / 分屏不强制旋转（`idiom: 'pad'`），「全屏」改用 `video.webkitEnterFullscreen()` 进系统视频全屏（AVPlayerViewController），退出后依据 `webkitbeginfullscreen / webkitendfullscreen` + 系统补发的 `pause` 时序自动续播并同步播放/暂停图标，全屏期间用户自己暂停则不续播；⑤ 「我的」平台标签在 iOS 显示 `macOS / Windows / Android / iOS / TV v2.1.6`；版本 2.1.6（build 1），最低 iOS / iPadOS 15.0，arm64。产物：`dist/幕间-2.1.6-ios-simulator.zip`、`dist/幕间-2.1.6-ios-unsigned.ipa`（未签名，需自签） | 模拟器实测（Xcode 27.3 / iOS 27.3）：**iPhone 17 34/34 通过**——`and-lite ios` 与桥 `2.1.6`、UA `MujianIOS/2.1.6`、卡片 10 张、两栏底栏、直通加载无详情、原生 HLS 起播 1920×960（18 线路 / 2 清晰度 / 32 集经桥获取）、HUD 约 1 秒自动隐藏、面板切集第03集（2814s）与清晰度切标清（1280×640）续播、暂停/继续、点「全屏」转横屏 874×402 且不断播、横屏面板限宽 680、回竖屏续播、返回退出记历史、「我的」平台标签与版本、搜索「心」10 条并直通播放；**iPad Pro 11-inch (M5) 23/23 通过**——`idiom=pad`、窗口化 417×1210 三列网格 / 两栏底栏 / 安全区 44px、直通起播、HUD 自动隐藏、面板与切集、暂停继续、系统视频全屏进入并退出后自动续播、回首页 / 我的 / 搜索。真机（实体 iPhone / iPad）未安装测试（ipa 未签名） |
+| 2.1.6（iOS） | 2026-12-30 | 新增 iOS / iPadOS 版（iPhone 与 iPad 通用，包名 `app.mujian.ios`，可执行 `MuJianIOS`）：① 新工程 `ios/`——UIKit + WKWebView 壳（无 Xcode 工程 / 无第三方依赖），`mujian://localhost/` 自定义协议映射包内 `www/`（`LocalFileHandler`），`window.mujianIOS` 注入桥（`version` / `idiom` / `request` / `setOrientation` / `setFullscreen`）经 `postMessage` 交原生，URLSession（ephemeral、UA `Dart/3.1 (dart:io)`、`Accept-Encoding: identity`）发请求后 base64 回传 `window.__mujianNativeResult`；② 页面复用 Android 手机版精简界面（`html.and-lite.ios`，两栏底栏、顶栏搜索下拉历史、无详情页直通播放），`api.js` 新增 `IS_IOS` / `Api.platform='ios'`，`app.js` 的 `startPlayback` 在 iOS 直接 `v.src = master.m3u8` 走系统原生 HLS/AVPlayer（不走 hls.js/MSE）；`web/ios.css` 补安全区顶栏 / 底栏、两栏 tabbar、iPad 宽面板限宽 680；③ iPhone 竖屏锁定、播放器打开时 `setOrientation('sensor')` 横持自动转横屏沉浸全屏、点「全屏 / 竖屏」由 `AppDelegate.orientationMask` + iOS 16+ `requestGeometryUpdate` 真实旋转窗口；状态栏 / Home 指示条随全屏隐藏；④ iPad 适配：`UIDeviceFamily [1,2]`（不再以 iPhone 兼容模式运行）、iPadOS 26+ 窗口可自由缩放 / 分屏不强制旋转（`idiom: 'pad'`），「全屏」改用 `video.webkitEnterFullscreen()` 进系统视频全屏（AVPlayerViewController），退出后依据 `webkitbeginfullscreen / webkitendfullscreen` + 系统补发的 `pause` 时序自动续播并同步播放/暂停图标，全屏期间用户自己暂停则不续播；⑤ 「我的」平台标签在 iOS 显示 `macOS / Windows / Android / iOS / TV v2.1.6`；版本 2.1.6（build 1），最低 iOS / iPadOS 15.0，arm64。产物：`dist/暮见-2.1.6-ios-simulator.zip`、`dist/暮见-2.1.6-ios-unsigned.ipa`（未签名，需自签） | 模拟器实测（Xcode 27.3 / iOS 27.3）：**iPhone 17 34/34 通过**——`and-lite ios` 与桥 `2.1.6`、UA `MujianIOS/2.1.6`、卡片 10 张、两栏底栏、直通加载无详情、原生 HLS 起播 1920×960（18 线路 / 2 清晰度 / 32 集经桥获取）、HUD 约 1 秒自动隐藏、面板切集第03集（2814s）与清晰度切标清（1280×640）续播、暂停/继续、点「全屏」转横屏 874×402 且不断播、横屏面板限宽 680、回竖屏续播、返回退出记历史、「我的」平台标签与版本、搜索「心」10 条并直通播放；**iPad Pro 11-inch (M5) 23/23 通过**——`idiom=pad`、窗口化 417×1210 三列网格 / 两栏底栏 / 安全区 44px、直通起播、HUD 自动隐藏、面板与切集、暂停继续、系统视频全屏进入并退出后自动续播、回首页 / 我的 / 搜索。真机（实体 iPhone / iPad）未安装测试（ipa 未签名） |
+| 2.6.3 / 2.1.8 / 2.2.1（全端 · 更名暮见 + 更新日志） | 2026-12-30 | **品牌整体更名为「暮见」（MuJian）**：仓库内全部旧品牌中文文案、应用显示名、产物 / 目录名、文档均改为「暮见」；**图片 Logo 重新生成**（幕布 + 光柱 + 「暮见」字标，源图 `generated-images/mujian_logo.png` 2048px）：`web/assets/logo.png`、`macos/Resources/Logo.png` / `AppIcon.icns`、`ios/.../AppIcon-1024.png`、`android` 与 `androidtv` 各密度 `ic_launcher.png`、`androidtv` `banner.png`（重绘为暮见 + 好戏，这就开场）、`windows/icon.ico`；**各端内置更新日志**：新增共享 `web/changelog.js`（19 条版本记录，v2.0.0 起，含全部版本更新内容）+ 我的页「更新日志」按钮与滚动弹层（`style.css` `.cl-btn` / `.cl-sheet` / `.cl-item`，`app.js` `open-changelog`/`cl-close`/`cl-mask`，Esc 可关）；Android TV 设置弹层内嵌紧凑版日志；macOS 新增 `Sources/ChangelogView.swift`，MineView 头部加「更新日志」按钮与 sheet；版本号：Android/iOS 2.1.8（versionCode 12 / build 3）、Android TV 2.6.3（versionCode 26）、macOS 2.6.3（build 9）、Windows 2.2.1（PE 2.2.1.7）；`macos/build.sh` 产物统一输出到上级 `dist/` | iPhone 17 模拟器 9/9：`<title>`/「我的」图标与品牌名均为暮见、`upd-btn|已是最新 v2.1.8`、「更新日志」按钮打开弹层 19 条（v2.6.3→v2.0.0，可滚动 3025/611px，关闭正常），截图目检新图标 / 按钮排版 / 弹层正常；三端产物校验内嵌 changelog.js、macOS 二进制含「更新日志」 |
 | 2.1.7（Android / iOS · 手机端） | 2026-12-30 | 手机端版本号升至 2.1.7（Android `versionCode 11`、iOS `build 2`），让已装 2.1.6 的客户端能通过「检查更新」/ 启动后台自动检查发现并升级；`web/app.js` `APP_VERSION='2.1.7'`、两端 `build.sh` 与 `Info.plist` 同步、Android 下载 UA `MujianAndroid/2.1.7`；功能同 2.1.6 增补版。GitHub Release v2.1.7 上传 `Mujian-2.1.7-android.apk`（693902B）/ `Mujian-2.1.7-ios-simulator.zip`（2929241B）/ `Mujian-2.1.7-ios-unsigned.ipa`（2921537B），tag v2.1.7 → `a4efc18` | 实测（真实线上）：Android 线上 2.1.6 旧包启动自动发现 v2.1.7 并亮绿点 → 进「我的」→ 更新卡片 → 真实 GitHub 下载 0→36→100%（693902B）→ 授权页 → 系统安装器 Update → 升级为 2.1.7（versionCode 11），重启显示 v2.1.7 / 已是最新；iPhone 17 模拟器 2.1.6 包自动发现 v2.1.7 亮绿点、弹窗显示 2.1.7 更新说明，2.1.7 新包为已是最新 |
-| 2.1.6（Android / iOS · 启动自动检查更新 + 绿点） | 2026-12-30 | 打开应用后后台自动检查更新：「我的」页签按钮内加 `<i class="tab-dot" id="tabDot">`（`style.css` `.tab-dot` / `.tab-dot.on` / `@keyframes tabDotPulse`，8px 绿色圆点 + 光晕 + 呼吸脉动，绝对定位在页签图标右上）；`enterApp()` 首次进入主界面 1.5s 后调 `checkUpdate(false)`（静默：不弹窗、不 toast，失败回到 `idle`，无更新保持 `latest` 不亮绿点），发现高于当前版本的 release 时 `UPD.phase='available'`、`UPD.dot=true` 亮绿点（当前已在「我的」页则不亮）；点进「我的」页签（`go('mine')` / `render()`）绿点自动熄灭，按钮已是高亮「发现新版本 vX」，点它仍走原弹窗流程；手动点按钮 `checkUpdate(true)` 行为不变（有更新弹窗、无更新 toast） | 模拟器实测：**iPhone 17 模拟器** 真实 GitHub 启动即自动检测（无操作 1.5s 后 phase idle→checking→latest，无弹窗无绿点）；注入假 release v2.1.7 调 `M.checkUpdate(false)` → phase available、无弹窗、`#tabDot.on` 显示 8px 绿色圆点（`dot=[303,783,10,10]` 在「我的」按钮 `[201,777,195,57]` 内，截图目检为图标右上角发光绿点）；切首页绿点保留、点「我的」后绿点熄灭且按钮高亮「发现新版本 v2.1.7」，再点打开弹窗；**Android（Pixel 9 API 36 模拟器）** 启动后自动检测真实 GitHub 得 latest（无弹窗无绿点），假 feed → 绿点 `[310,789,9,9]` 在「我的」按钮 `[206,783,200,57]` 内（截图目检正常），切首页保留、进「我的」熄灭且按钮 `upd-btn hot|发现新版本 v2.1.7`，点开弹窗正常；重打 `dist/幕间-2.1.6-android.apk`、`dist/幕间-2.1.6-ios-simulator.zip`、`dist/幕间-2.1.6-ios-unsigned.ipa` 并校验内嵌资源 |
+| 2.1.6（Android / iOS · 启动自动检查更新 + 绿点） | 2026-12-30 | 打开应用后后台自动检查更新：「我的」页签按钮内加 `<i class="tab-dot" id="tabDot">`（`style.css` `.tab-dot` / `.tab-dot.on` / `@keyframes tabDotPulse`，8px 绿色圆点 + 光晕 + 呼吸脉动，绝对定位在页签图标右上）；`enterApp()` 首次进入主界面 1.5s 后调 `checkUpdate(false)`（静默：不弹窗、不 toast，失败回到 `idle`，无更新保持 `latest` 不亮绿点），发现高于当前版本的 release 时 `UPD.phase='available'`、`UPD.dot=true` 亮绿点（当前已在「我的」页则不亮）；点进「我的」页签（`go('mine')` / `render()`）绿点自动熄灭，按钮已是高亮「发现新版本 vX」，点它仍走原弹窗流程；手动点按钮 `checkUpdate(true)` 行为不变（有更新弹窗、无更新 toast） | 模拟器实测：**iPhone 17 模拟器** 真实 GitHub 启动即自动检测（无操作 1.5s 后 phase idle→checking→latest，无弹窗无绿点）；注入假 release v2.1.7 调 `M.checkUpdate(false)` → phase available、无弹窗、`#tabDot.on` 显示 8px 绿色圆点（`dot=[303,783,10,10]` 在「我的」按钮 `[201,777,195,57]` 内，截图目检为图标右上角发光绿点）；切首页绿点保留、点「我的」后绿点熄灭且按钮高亮「发现新版本 v2.1.7」，再点打开弹窗；**Android（Pixel 9 API 36 模拟器）** 启动后自动检测真实 GitHub 得 latest（无弹窗无绿点），假 feed → 绿点 `[310,789,9,9]` 在「我的」按钮 `[206,783,200,57]` 内（截图目检正常），切首页保留、进「我的」熄灭且按钮 `upd-btn hot|发现新版本 v2.1.7`，点开弹窗正常；重打 `dist/暮见-2.1.6-android.apk`、`dist/暮见-2.1.6-ios-simulator.zip`、`dist/暮见-2.1.6-ios-unsigned.ipa` 并校验内嵌资源 |
 | 2.1.6（Android / iOS · 应用内检查更新） | 2026-12-30 | Android 手机版与 iOS 版新增「我的」页「检查更新」：手动点击 → 原生 HTTP 桥拉 GitHub Releases → `pickUpdate()` 按 `Mujian-<版本>-android.apk` / `Mujian-<版本>-ios-unsigned.ipa` 选高于当前版本的最高版本（`verCmp` 前 3 段数字）→ 无更新 toast「已是最新版本 v2.1.6」，有更新按钮高亮「发现新版本 vX」并弹出更新卡片（版本 / 大小 / 日期 / 更新说明 / 底部 iOS 说明），弹窗在 Duo 半折时收进单侧半屏。Web `app.js`：`UPD` 状态机（idle / checking / latest / available / downloading / ready / installing / permission / error）、`checkUpdate` / `updPaint` / `updPrimary` / `updDownload` / `updInstall` / `onUpdateBtn`、全局回调 `window.__mujianUpdateProgress` / `__mujianUpdateState`、`M.checkUpdate` / `M.update` 供自测、`MUJIAN_UPDATE_FEED` 假数据钩子；`style.css` 新增 `.upd-btn` / `.upd-sheet` / `.upd-notes` / `.upd-bar` 等；`ios.css` 新增半折弹窗避让。Android：`downloadUpdate / installUpdate / openUrl` 桥 + `mujian-update` 自建下载线程（进度、超时重试 3 次、`.part` 原子改名）+ `UpdateProvider`（content:// 交系统安装器）+ `REQUEST_INSTALL_PACKAGES`。iOS：`mujianIOS.openUrl` → Safari 打开发布页（系统不允许自装 ipa） | 模拟器实测：**Android（Pixel 9 API 36，CDP 驱动 WebView）**——「我的」按钮「检查更新」→ 真实 GitHub 检查得「已是最新 v2.1.6」；假 feed v2.1.7 → 弹窗「发现新版本 v2.1.7」含更新说明；点「下载并安装」本地限速源进度 0%→5→10→…→95→100%（约 3.5s，693902 字节）；自动跳系统「安装未知应用」授权页，开开关返回后点「继续安装」弹出系统安装器「Do you want to update this app?」，点 Update → 「App installed」（`lastUpdateTime` 更新为当次时间）→ Open 应用正常启动；**iOS（Duo 模拟器 EB2DFB6C）**——真实 GitHub 检查得「已是最新 v2.1.6」；假 feed → 按钮高亮「发现新版本 v2.1.7」、弹窗文案 / 更新说明 / 「前往下载」正确、`openUrl` 收到发布页地址；弹窗在闭合外屏 678×466（[119,81,440,304]）、展开 669×951（[115,324,440,304]）、半折横带 669×951（y=100..404 < 折痕 455.5）、半折竖带 951×669（x=16..440 < 折痕 455.5）均完整在窗口内且避开折叠带，截图目检正常；**回归**：iPhone 17 34/34、iPad 23/23、Duo 播放器 18/18 全过；真机未测（ipa 未签名） |
 | 2.1.6（iOS · iPhone Duo 适配） | 2026-12-30 | iPhone Duo 折叠屏适配（沿用 2.1.6 版本号，重打模拟器 zip / 真机 ipa）：① 原生 `App.swift`：iOS 27.1+ `UIHingeInteraction` 检测铰链（closed / partiallyOpen / fullyOpen + 角度）→ 首次检测即 `AppDelegate.flexibleDevice = true`（`supportedInterfaceOrientationsFor` 返回 `.allButUpsideDown`、`setOrientation` 直接 return、播放器不请求旋转 / 不隐藏系统状态栏）；`layoutPayload()` + `pushLayout()` 在首次加载、窗口尺寸变化、铰链变化时把窗口尺寸、size class、四边 `safeAreaInsets`、`verticalBarEdge`、铰链、`reservedRegions(.occlusion / .division)` 推给页面（`window.mujianIOS.layout` + `mujianlayout` 事件，JSON 签名去重）；② Web `app.js`：`initDuo()` 把安全区 / 贴边遮挡区（整块落在安全区内或距边 ≤2pt 的才并入对应侧留白；iPad 顶部悬浮胶囊等内部遮挡忽略）/ 窗口宽高 / 折叠带写成 `html` CSS 变量，切 `html.duo`（铰链检测或 `layout.flex`，sessionStorage 记住）、`duo-fold-v` / `duo-fold-h` 类；`ppIsFlexible() = ppIsPad() || html.duo` 统一 iPad 与 Duo 的播放器分支（不切 `land`、不调 `setOrientation('sensor')`、全屏胶囊固定「全屏」→ `webkitEnterFullscreen`、`M.back()` 不误进横屏全屏）；③ `web/ios.css`：顶栏 / 页面 / 底栏 / 播放器 HUD / 面板四边安全区改用 `--mj-safe-*`（闭合外屏竖屏 466×678 右侧 84pt 竖条与右上摄像头区不再遮住搜索按钮；展开竖屏 669×951 顶部 82pt 竖排状态栏留白）；半折竖带（951×669，折痕 x=455.5 宽 40）内容 `column-count:2` + 固定栏宽（`--mj-col-w`）避让折叠带、整块 section / 网格不跨折痕，顶栏 / HUD / 面板 / 中央播放钮收进左半屏，底栏两钮按 `var(--mj-div-x)` 与 `column-gap` 各占一半屏（各居中于左右半屏）；半折横带（669×951，折痕 y=455.5 高 40）顶栏 + `#view`（高度 `var(--mj-div-y) - var(--mj-top-h)` 独立滚动）+ 底栏贴折痕上方（`top: calc(var(--mj-div-y) - var(--mj-tab-h))`）都在上半屏，播放器 `.pp-stage` 收上半屏、`.pp-play` 移到上半屏中心、`.pp-bottom` 在下半屏底、`.pp-sheet max-height` 限于下半屏；`ResizeObserver` 跟踪顶栏 / 底栏高度写入 `--mj-top-h / --mj-tab-h` | 模拟器实测（Xcode 27.3 / 模拟器 iOS 27.3，iPhone Duo `EB2DFB6C-…`，Device Hub 驱动展开 / 半折 / 闭合 / 旋转各姿态 + `simctl io --display=1/3` 截图）：**全展开横屏 951×669**（`html.duo`，安全区 right 84 + 遮挡区右缘 84×124 已避开，5 列网格、搜索按钮不被状态栏覆盖）播放器自测 12/12（直通起播原生 HLS 1920×960、文案「全屏」、无 `land`、HUD back/title 与四枚胶囊避让 right 84、面板 680 居中、系统全屏进入 / 退出续播、返回直接回首页）；**全展开竖屏 669×951**（安全区 top 82，顶栏 150.5 高让过竖排状态栏、内容 4 列、底栏两栏）；**半折竖带 951×669**（`duo-fold-v`，fold x=455.5 w=40 active；自测 12/12：HUD 子元素 maxRight=440<455.5、四胶囊单行、中央播放钮 x=194 左半屏中心、面板 424 宽在左半屏、系统全屏 / 退出续播 / 返回）首页截图目检左右两栏各自完整、无卡片被折痕切开、底栏两钮各居中于半屏；**半折横带 669×951**（`duo-fold-h`，fold y=455.5 h=40 active；自测 12/12：视频区 669×456 在上半屏、播放钮上半屏中心、底部胶囊 y=867..903 在下半屏、面板 y=496 起占下半屏、系统全屏 / 退出续播 / 返回）首页截图目检内容 / 底栏在上半屏、下半屏留黑；**闭合外屏竖屏 466×678**（`html.duo` 无 fold 类，安全区 right 84 / bottom 34，遮挡区右上 82×84 + 传感器 37×37 active；搜索按钮 right=361 < 384、卡片 right=368 < 384、底栏右钮 376 < 384 均不被遮挡）播放器自测 12/12；**闭合外屏横屏 678×466**（系统全屏旋转期间实测 `safe.l=84` 顶栏左内边距吃到，返回钮 x=98）播放器自测 12/12；**播放中姿态变化**：全展开竖屏播放 → Device Hub 旋转为全展开横屏 → 半折竖带，视频连续播放 0.1s→15.6s 不暂停、HLS readyState 4、5 次布局变化播放钮自动移到左半屏中心 (194,301)，HUD 跟随；**回归**：iPhone 17 34/34、iPad Pro 11-inch (M5) 23/23 全过（iPad 悬浮遮挡区不误加留白，网格仍 3 列）。真机 iPhone Duo 未测试（ipa 未签名） |
 | 2.2.0（Windows） | 2026-12-30 | Windows 侧栏版：① 播放时保留顶栏、下方左右分栏——左侧固定播放器（返回 / 片名 / 集数·清晰度独立标题行、画面、底部线路 / 清晰度 / 选集条折行 + 选集纵向滚），右侧 372px「边看边找」栏（推荐 3 列海报 / 频道子分类 + 排序 + 触底加载更多 / 独立搜索分页 / 侧栏详情简介展开·线路·选集·收藏 / 点击选集或「播放 第N集」直接换片并回列表）；② 开始播放收起详情浮层（清空 `S.detail`、不写侧栏共享状态，侧栏状态独立 `SB` 对象），左「返回」/ Esc / `M.back()` / 顶栏导航 / 顶栏搜索提交均结束播放回原栏目并恢复主列表滚动位置，右栏 `#sbSearch` 内 Esc 只清空搜索；③ 同步 mac 2.6.1 窄窗修复：首页专题片单改自适应换行网格、频道 / 子分类 / 排序标签条折行、选集条折行 + 128px 纵滚、≤1140px 收窄顶栏搜索框；④ 收藏逻辑抽出 `toggleFavorite` 供主详情与侧栏详情共用。仅 Electron 壳生效（`html.win-side` + `web/side.css`），Android / TV / 浏览器零变化。版本 2.2.0 / PE FileVersion 2.2.0.6 | 本机 macOS 以 Electron 37 壳 + CDP 实测（1360×852 与模拟 1000×680）：进入分栏、右栏推荐 / 频道（21→42 条触底加载）/ 排序 / 子分类 / 搜索（有结果、无结果、清空、Esc 不清播放）/ 侧栏详情（收藏进「我的」、换线路、点集换片、返回列表恢复滚动）、左返回 / Esc / `M.back()` 恢复原栏目与滚动、播放中点顶栏导航与提交搜索、非播放回归（专题 / 详情 / 收藏 / 筛选）均通过；Windows 真机未测 |
@@ -210,7 +211,7 @@ xcrun simctl install booted ../dist/幕间.app && xcrun simctl launch booted app
 | 2.1.3 | 2026-12-29 | Android 手机版顶栏搜索恢复并改为历史下拉：保留顶栏搜索框，点击弹下拉显示搜索历史（本机 `mujian.searchHistory`，≤16 条去重置顶，输入过滤，可清空），点历史项 / 回车 / 「搜索」出结果，结果页仅「‹ 返回 + 关键词」+ 结果网格，返回回来源页（首页或「我的」）；底栏仍「首页 / 我的」两栏，仅 `app.mujian.android`；版本 2.1.3 / versionCode 7 | 模拟器 Pixel 9 API 36 手机视口与真实 1080 布局实测：下拉空态 / 历史 / 过滤 / 清空 / 选历史 / 硬件返回键两步返回全部通过 |
 | 2.1.2 | 2026-12-29 | Android 手机版精简：去掉「筛选」「搜索」两个独立页面与顶栏搜索框，底部只留「首页 / 我的」（仅 `app.mujian.android`，`html.and-lite`）；修复首页顶部频道标签、频道内子分类与排序标签条在选中刷新后横向滚动位置归零、弹回最左端的问题（重绘前记录 `scrollLeft` 重绘后还原，加载中不再抹掉标签条）；版本 2.1.2 / versionCode 6 | 模拟器 Pixel 9 API 36 手机视口（411×850 @2.625）实测：底栏两栏、无搜索框、筛选/搜索路由被拦回首页；频道条 263、子分类条 1072 选中重绘后保持且选中标签可见 |
 | 2.6.2 | 2026-12-29 | macOS 小窗版新增进度拖动：小窗画面底部叠 3pt 细进度条（命中区 22pt），显示已播/总时长比例，点击或拖动跳转（拖动时 9pt 滑块 + 时间气泡），由 `PlayerModel` 0.25s 周期观察者驱动；窗口拖动限定在画面（进度条以外）与控制条，进度条拖动不会带动小窗。版本 2.6.2 / build 8 | 本机实跑小窗版：拖动进度条从约 5% 到约 72% 画面跳到对应剧情并续播、点击 25% 处跳转、拖控制条移动小窗位置、点画面暂停/继续均正常；退出后无残留进程 |\n| 2.6.1 | 2026-12-29 | macOS 窄窗口排版修复：首页推荐 / 专题 / 筛选 / 搜索 / 我的 / 精选详情卡片墙改为自适应列网格（`VodCard` 支持跟随列宽，`width: nil`），窗口窄时自动减列换行、卡片伸缩填满，不再有卡片被窗口右缘裁掉；首页频道标签、侧栏版分类标签、频道子分类标签、播放器线路与选集改 `FlowLayout` 自动折行（选集用 `FlowScroll` 超过 128pt 纵向滚动），移除全部横向 `ScrollView`，普通鼠标滚轮也能到达所有条目；版本 2.6.1 / build 7 | 本机实跑（主版本与侧栏版窗口缩到 1060×760）：首页热门推荐 6 列 + 2 行完整显示「广州风云」，下滚专题片单 6 列网格无裁切；筛选结果 6 列自适应；侧栏版最小宽下左侧线路/选集两行折完、右侧分类标签两行折完、3 列海报完整 |
-| 2.6.0 | 2026-12-29 | macOS 新增「边播边逛」并拆两个同号变体：主版本「幕间」全屏播放顶栏加「小窗」，缩成右下角可拖动小窗（同一 AVPlayer 不断播，窗口内钳制），小窗为无原生控制条的紧凑条（播放/暂停、标题、放大、关闭，点击画面切换播放/暂停）；小窗期间主界面可滚动/筛选/搜索/开其他影片详情并直接换片；`startPlay` 自动收起详情，全屏「返回」一步回列表。变体「幕间·侧栏版」（`app.mujian.mac.sidebar`，可执行 `MuJianSidebar`）左侧固定播放画面、右侧 372pt「边看边找」栏：热门推荐 / 频道分类（子分类 + 排序 + 无限滚动）/ 搜索 + 侧栏内紧凑详情（线路、选集、收藏、播放即换片）；播放中点左侧导航结束播放并切换栏目；两版本共用同一份本地历史/收藏 | 本机实跑验证（主版本小窗、侧栏版分栏与侧栏详情/换片/返回） |
+| 2.6.0 | 2026-12-29 | macOS 新增「边播边逛」并拆两个同号变体：主版本「暮见」全屏播放顶栏加「小窗」，缩成右下角可拖动小窗（同一 AVPlayer 不断播，窗口内钳制），小窗为无原生控制条的紧凑条（播放/暂停、标题、放大、关闭，点击画面切换播放/暂停）；小窗期间主界面可滚动/筛选/搜索/开其他影片详情并直接换片；`startPlay` 自动收起详情，全屏「返回」一步回列表。变体「暮见·侧栏版」（`app.mujian.mac.sidebar`，可执行 `MuJianSidebar`）左侧固定播放画面、右侧 372pt「边看边找」栏：热门推荐 / 频道分类（子分类 + 排序 + 无限滚动）/ 搜索 + 侧栏内紧凑详情（线路、选集、收藏、播放即换片）；播放中点左侧导航结束播放并切换栏目；两版本共用同一份本地历史/收藏 | 本机实跑验证（主版本小窗、侧栏版分栏与侧栏详情/换片/返回） |
 | 2.5.1 | 2026-12-29 | 电视版修复弹层返回焦点：频道菜单顶栏按钮（找台 / 节目单 / 设置）与菜单内「播放诊断」点进去后，按返回键焦点回到触发它的那个按钮，不再跳回当前播放/预览的频道卡片；设置内打开诊断时返回逐级关闭（诊断 → 设置），焦点逐级回到「播放诊断」→「设置」按钮 | 模拟器（API36）实跑验证：预览测试二台时从「设置」返回焦点回「⚙ 设置」按钮、再返回关闭菜单续播；节目单 / 找台 / 诊断（含设置内诊断两级返回）均回到原按钮 |
 | 2.5.0 | 2026-12-29 | 电视版补齐 8 项常用必要能力：频道收藏/最近观看/找台搜索、数字键选台、起播后假活卡顿二次看门狗（解码帧数判据）、多信号源管理与本地 M3U 导入、可选 XMLTV EPG 节目单、设置备份导出恢复、播放诊断。原生层新增数字键映射、频道卡片 OK 长按（380ms）、文件选择与本机备份桥；EPG 按需加载不进影视热路径 | 模拟器（API36）与真机盒子（Android 8.0 / WebView 62）均全量验证通过：数字键选台、收藏与收藏分类、最近观看、搜索、EPG 自动发现与节目单、播放诊断、多源添加、本地 M3U 导入、备份导出恢复、假活断流自动切备线、影视首页/详情与背景滚动锁定回归 |
 | 2.4.1 | 2026-12-29 | 电视版启动兜底：TV优先启动/进入 TV 续播的频道所有备线均失败时，自动按最近距离切换到好频道（优先已知可播频道，其次按距离逐试，最多 30 次），不再停在坏频道错误页；好频道记录 `mujian.tv.good`（主播放与菜单预览播成功均记录） | 真机盒子（Android 8.0）验证通过：已知好频道兜底、无记录按距离兜底、混合源优先已知可播、全坏源有界收敛错误页、手动换台不走兜底、默认源恢复后正常首频道起播 |
@@ -228,12 +229,12 @@ xcrun simctl install booted ../dist/幕间.app && xcrun simctl launch booted app
 | 2.3.1 | 2026-12-28 | 电视版：首页去掉「推荐/短剧/…」整排频道标签；焦点环随控件自身形状（胶囊/圆形/方块）；筛选左栏标题字体加大加粗；右栏新增「收起/展开筛选」；选择筛选标签只刷新右栏结果，左栏不重建不跳动；左栏内导航只滚左栏自身不滚整页 |
 | 2.3.0 | 2026-12-28 | 电视版 UI 按 Apple HIG 重做（深色分组面板、胶囊分段导航、焦点放大）；启动固定回首页；首页去掉「发现 / 无广告」标题并整体上移；筛选页改左右两列（左标签、右影片），类型分组命名并生效，选中标签后焦点保留在原标签；顶栏栏目焦点一到自动切页 |
 | 2.2.0 | 2026-12-28 | 新增 Android TV 独立电视版（`app.mujian.tv`，遥控器焦点导航 + 十尺界面 + 电视 banner）；Web 客户端增加 `tv.js` / `tv.css`（仅电视 UA 生效），手机 / Windows / macOS 行为不变；真机电视盒子（Android 8 / WebView 62）实测通过，补旧内核兼容层与对冲请求判定修正 |
-| 2.1.1 | 2026-12-28 | 多端打包：应用内 Logo 换带「幕间」字标满版版；代码旧命名统一 `mujian`（存储键自动迁移）；新增 Windows（Electron 37）与 Android（WebView + 原生桥）实现 |
-| 2.1.0 | 2026-12-27 | 更名「幕间」，新绘品牌图标（幕布 + 光柱 + 「幕间」字标），Bundle ID 改为 `app.mujian.mac` 并迁移旧偏好 |
+| 2.1.1 | 2026-12-28 | 多端打包：应用内 Logo 换带「暮见」字标满版版；代码旧命名统一 `mujian`（存储键自动迁移）；新增 Windows（Electron 37）与 Android（WebView + 原生桥）实现 |
+| 2.1.0 | 2026-12-27 | 更名「暮见」，新绘品牌图标（幕布 + 光柱 + 「暮见」字标），Bundle ID 改为 `app.mujian.mac` 并迁移旧偏好 |
 | 2.0.1 | 2026-12-27 | 修复播放只有声音没画面：主清单锁定 H.264/avc1 一路，避开 macOS 无法解码的 HEVC-in-TS |
 | 2.0.0 | 2026-12-27 | macOS 原生首位版本：SwiftUI 重写，去广告 / 登录 / 游戏中心 / 独家大瓜 |
 
-更详细的协议、接口清单、状态与限制见 [docs/关键信息-幕间.md](docs/关键信息-幕间.md)。
+更详细的协议、接口清单、状态与限制见 [docs/关键信息-暮见.md](docs/关键信息-暮见.md)。
 
 ## 免责声明
 

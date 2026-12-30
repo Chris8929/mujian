@@ -43,7 +43,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
 /**
- * 幕间 · Android 壳
+ * 暮见 · Android 壳
  * 页面本体是共享的 Web 客户端（assets/www），原生层只做两件事：
  * 1. 提供 HTTP 桥（AndroidBridge.request），避开 WebView 的 CORS 并统一请求头；
  * 2. 视频播放交给 WebView 原生 HLS / hls.js（页面内自动选择）。
@@ -236,7 +236,7 @@ public class MainActivity extends Activity {
                         conn.setReadTimeout(30000);
                         conn.setInstanceFollowRedirects(true);
                         conn.setUseCaches(false);
-                        conn.setRequestProperty("User-Agent", "MujianAndroid/2.1.7");
+                        conn.setRequestProperty("User-Agent", "MujianAndroid/2.1.8");
                         conn.setRequestProperty("Accept", "*/*");
                         conn.setRequestProperty("Accept-Encoding", "identity");
                         int code = conn.getResponseCode();
@@ -298,7 +298,7 @@ public class MainActivity extends Activity {
                         return;
                     }
                     if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
-                        sendUpdateState("permission", "请在系统设置中允许「幕间」安装未知应用，授权后返回点击「继续安装」。");
+                        sendUpdateState("permission", "请在系统设置中允许「暮见」安装未知应用，授权后返回点击「继续安装」。");
                         try {
                             Intent st = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()));
                             st.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

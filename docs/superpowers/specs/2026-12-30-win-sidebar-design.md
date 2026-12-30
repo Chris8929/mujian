@@ -9,7 +9,7 @@
 ## 2. 现状与差距
 
 - **macOS 2.6.x（Swift 原生，无代码可复用）**：
-  - 2.6.0 拆同号变体「幕间·侧栏版」：左侧 86pt 图标导航；播放中左 `PlayerView` 停靠 + 右 372pt `BrowseSidebarView`（推荐/频道/搜索/侧栏详情 `SidebarDetailView`），点海报进侧栏详情，点集数/播放替换左侧会话并回列表；顶栏返回结束播放；无播放时与主版一致。
+  - 2.6.0 拆同号变体「暮见·侧栏版」：左侧 86pt 图标导航；播放中左 `PlayerView` 停靠 + 右 372pt `BrowseSidebarView`（推荐/频道/搜索/侧栏详情 `SidebarDetailView`），点海报进侧栏详情，点集数/播放替换左侧会话并回列表；顶栏返回结束播放；无播放时与主版一致。
   - 2.6.1：去掉横向 `ScrollView`，卡片墙改自适应网格，标签 / 线路 / 选集条折行，选集超 128pt 纵向滚。
   - 2.6.2：小窗进度条（只属小窗版，**本次不同步**）。
 - **Windows 2.1.1（Electron 37 + `web/`，与 Android 手机 / Android TV 共用同一套 `web/`）**：
@@ -42,7 +42,7 @@
 
 ```
 ┌────────────────────────────────────────────────────────────────────┐
-│ 幕间  [搜索影片…]                      首页  筛选  搜索  我的        │  ← 保留原顶栏
+│ 暮见  [搜索影片…]                      首页  筛选  搜索  我的        │  ← 保留原顶栏
 ├──────────────────────────────────────────────┬─────────────────────┤
 │ ‹ 返回  片名  第03集 · 超清                   │ 边看边找             │
 │ ┌──────────────────────────────────────────┐ │ [搜索想看的影片…]    │
@@ -134,7 +134,7 @@ SB = {
 ### 4.7 版本与打包（Windows 2.2.0）
 
 - `windows/package.json` version `2.2.0`；`windows/preload.js` 默认 version `2.2.0`；`windows/build.sh` `VERSION="2.2.0"`；`windows/tools/patch-exe.mjs` FileVersion/ProductVersion `2.2.0`、四段 `2,2,0,6`。
-- 产物：`dist/幕间-2.2.0-windows-x64.zip`（构建命令不变，appKey 只注入产物内 `web/config.js`）。
+- 产物：`dist/暮见-2.2.0-windows-x64.zip`（构建命令不变，appKey 只注入产物内 `web/config.js`）。
 - 界面版本号：我的页读 `mujianElectron.version` → `v2.2.0`。
 
 ## 5. 我的决定（可直接纠正）
@@ -153,7 +153,7 @@ SB = {
 - `web/side.css`（新增）：`html.win-side` 分栏布局、右栏样式、窄窗自适应覆盖、`@keyframes`。
 - `web/index.html`：引入 `side.css`。
 - `windows/package.json`、`windows/preload.js`、`windows/build.sh`、`windows/tools/patch-exe.mjs`：版本 2.2.0。
-- 文档：`README.md`、`docs/关键信息-幕间.md`（Windows 2.2.0、6.x 新节、版本记录、验证条）；资料库《关键信息》同步。
+- 文档：`README.md`、`docs/关键信息-暮见.md`（Windows 2.2.0、6.x 新节、版本记录、验证条）；资料库《关键信息》同步。
 
 ## 7. 非目标
 
@@ -171,4 +171,4 @@ SB = {
 6. **返回与导航**：左「返回」、Esc、`M.back()` 均结束播放回原栏目（不重开详情）；播放中点顶栏「筛选/搜索/我的/首页」= 结束播放并切栏目；顶栏搜索提交同；播放中右栏换片后左「返回」仍回进入播放前的栏目。
 7. **收藏**：侧栏详情收藏/取消写入 `S.favorites`，「我的」页可见。
 8. **窄窗 1000×680**：首页专题片单完整换行不裁；频道条/子分类/排序条折行；播放器选集条折行且纵向可滚；侧栏 372 不溢出，左播放器 16:9 完整。
-9. **隔离**：`AND_LITE` / `IS_TV` 分支未触发；`node --check web/app.js` 通过；`windows/build.sh` 重出 `dist/幕间-2.2.0-windows-x64.zip`，PE FileVersion 2.2.0。
+9. **隔离**：`AND_LITE` / `IS_TV` 分支未触发；`node --check web/app.js` 通过；`windows/build.sh` 重出 `dist/暮见-2.2.0-windows-x64.zip`，PE FileVersion 2.2.0。

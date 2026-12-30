@@ -1,8 +1,8 @@
 {
   "name": "mujian",
-  "productName": "幕间",
-  "version": "2.2.0",
-  "description": "幕间 — 影视聚合客户端（Electron 桌面壳）",
+  "productName": "暮见",
+  "version": "2.2.1",
+  "description": "暮见 — 影视聚合客户端（Electron 桌面壳）",
   "main": "main.js",
   "private": true,
   "license": "MIT",

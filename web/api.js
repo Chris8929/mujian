@@ -1,5 +1,5 @@
 /*
- * 幕间 · 接口层（共享）
+ * 暮见 · 接口层（共享）
  * - 统一签名：md5(按 key 升序的 "k=v" 用 & 连接（跳过 sign 与空串值） + "&appKey=" + appKey)
  * - 多线路对冲：同时向最多 5 条候选线路发起请求，取最先成功者，并记住可用线路
  * - 传输层由宿主提供：Electron（preload 注入 window.mujianElectron）

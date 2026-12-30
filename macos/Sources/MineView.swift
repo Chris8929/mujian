@@ -3,6 +3,7 @@ import SwiftUI
 struct MineView: View {
     @EnvironmentObject var app: AppState
     @State private var tab = 0
+    @State private var showChangelog = false
 
     private let columns = [GridItem(.adaptive(minimum: 132, maximum: 170), spacing: 16, alignment: .top)]
 
@@ -86,6 +87,12 @@ struct MineView: View {
                 HStack(spacing: 8) {
                     Pill(text: AppInfo.isSidebar ? "macOS 侧栏版" : "macOS 原生版", color: Theme.accent)
                     Pill(text: "v\(AppInfo.version)", color: Theme.mint)
+                    Button("更新日志") { showChangelog = true }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(Theme.mint)
+                        .padding(.horizontal, 9).padding(.vertical, 3)
+                        .background(Capsule().stroke(Theme.mint.opacity(0.4), lineWidth: 1))
                     Text("无广告 · 免登录 · 记录仅存本机")
                         .font(.system(size: 12))
                         .foregroundStyle(Theme.textTertiary)
@@ -96,21 +103,22 @@ struct MineView: View {
         .padding(.horizontal, 26)
         .padding(.top, 22)
         .padding(.bottom, 16)
+        .sheet(isPresented: $showChangelog) { ChangelogSheet() }
     }
 }
 
 enum AppInfo {
-    static let version: String = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.6.2"
+    static let version: String = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.6.3"
     static let build: String = (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "8"
 
-    /// 发行变体：mini = 幕间（小窗版），sidebar = 幕间·侧栏版（播放/找片左右分栏）
+    /// 发行变体：mini = 暮见（小窗版），sidebar = 暮见·侧栏版（播放/找片左右分栏）
     enum Variant: String { case mini, sidebar }
     static let variant: Variant = {
         let raw = (Bundle.main.infoDictionary?["MujianVariant"] as? String) ?? "mini"
         return raw == "sidebar" ? .sidebar : .mini
     }()
     static var isSidebar: Bool { variant == .sidebar }
-    static let displayName: String = (Bundle.main.infoDictionary?["CFBundleDisplayName"] as? String) ?? "幕间"
+    static let displayName: String = (Bundle.main.infoDictionary?["CFBundleDisplayName"] as? String) ?? "暮见"
     /// 侧栏版与主版本共用同一份本地记录（历史/收藏/搜索历史）
     static let defaults: UserDefaults = isSidebar ? (UserDefaults(suiteName: "app.mujian.mac") ?? .standard) : .standard
 }

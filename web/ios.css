@@ -1,5 +1,5 @@
 /*
- * 幕间 · iOS 壳样式（iPhone / iPad / iPhone Duo 折叠屏，仅 html.ios 下生效）
+ * 暮见 · iOS 壳样式（iPhone / iPad / iPhone Duo 折叠屏，仅 html.ios 下生效）
  * 原生 WKWebView 全屏铺满（contentInsetAdjustmentBehavior = .never），由 CSS 处理刘海 / 状态栏安全区；
  * 原生把窗口几何写成 html 上的 CSS 变量（--mj-st/sr/sb/sl 安全区+遮挡区、--mj-vw/vh 窗口宽高、--mj-div-x/y/w/h 折叠带），
  * 变量未注入时回退到 env(safe-area-inset-*)；iPhone Duo（html.duo）按窗口尺寸而不是设备朝向布局：

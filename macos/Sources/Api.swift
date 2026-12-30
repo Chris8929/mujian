@@ -19,7 +19,7 @@ private struct Envelope<T: Decodable>: Decodable {
     let data: T?
 }
 
-/// 幕间（接口对应原 com.solvarinmedia.ts）后端客户端：统一签名、多线路自动择优
+/// 暮见（接口对应原 com.solvarinmedia.ts）后端客户端：统一签名、多线路自动择优
 final class Api {
     static let shared = Api()
 

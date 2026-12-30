@@ -23,17 +23,17 @@ if (vis.length) {
   console.error('langs:', JSON.stringify(langs));
   const lang = (langs && langs[0]) ? langs[0] : { lang: 1033, codepage: 1200 };
   vi.setStringValues(lang, {
-    ProductName: '幕间',
-    FileDescription: '幕间 — 好戏，这就开场',
+    ProductName: '暮见',
+    FileDescription: '暮见 — 好戏，这就开场',
     CompanyName: 'MuJian',
     LegalCopyright: 'MIT License',
-    OriginalFilename: '幕间.exe',
+    OriginalFilename: '暮见.exe',
     InternalName: 'MuJian',
-    FileVersion: '2.2.0',
-    ProductVersion: '2.2.0',
+    FileVersion: '2.2.1',
+    ProductVersion: '2.2.1',
   });
-  vi.setFileVersion(2, 2, 0, 6);
-  vi.setProductVersion(2, 2, 0, 6);
+  vi.setFileVersion(2, 2, 1, 7);
+  vi.setProductVersion(2, 2, 1, 7);
   vi.outputToResourceEntries(res.entries);
 }
 res.outputResource(pe);

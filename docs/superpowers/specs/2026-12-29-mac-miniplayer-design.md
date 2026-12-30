@@ -1,6 +1,6 @@
 # macOS 播放小窗（边播边逛）设计
 
-日期：2026-12-29 ｜ 适用：`macos/`（SwiftUI 原生版，主版本「幕间」）｜ 版本：macOS 2.6.2（与侧栏版同号）
+日期：2026-12-29 ｜ 适用：`macos/`（SwiftUI 原生版，主版本「暮见」）｜ 版本：macOS 2.6.2（与侧栏版同号）
 
 ## 1. 现状与问题
 
@@ -63,11 +63,11 @@
 - `macos/Sources/ContentView.swift`：`PlayerView` 加 `.id(session.id)`，小窗时不再整窗遮挡（由 `PlayerView` 自适应）。
 - `macos/Sources/PlayerView.swift`：全屏/小窗两套布局、拖动与位置钳制、顶栏「小窗」按钮、小窗控制条。
 - `macos/Resources/Info.plist` / `macos/build.sh`：版本升到 2.2.0。
-- 文档：`README.md`、`docs/关键信息-幕间.md`（macOS 段与版本记录）。
+- 文档：`README.md`、`docs/关键信息-暮见.md`（macOS 段与版本记录）。
 
 ## 7. 验证
 
-- `macos/build.sh` 重出 `dist/幕间.app` 并安装 `/Applications/幕间.app`。
+- `macos/build.sh` 重出 `dist/暮见.app` 并安装 `/Applications/暮见.app`。
 - 实机（本机窗口）验证：播放 → 切小窗不断播；拖动、边界钳制、窗口缩放；小窗时滚首页 / 切筛选 / 搜索 / 开另一部详情 → 「立即播放」小窗直接换片；全屏返回一步回列表；放大回全屏；关闭停播；系统 PiP 按钮可用；原有详情、选集、我的、历史回归。
 
 ## 8. 留给实现的决定

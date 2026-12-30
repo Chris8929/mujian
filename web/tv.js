@@ -1,5 +1,5 @@
 /*
- * 幕间 · 电视版遥控器导航
+ * 暮见 · 电视版遥控器导航
  * 仅在 Android TV 壳注入的 UA（含 MujianTV）下生效，手机 / 电脑端不加载任何行为。
  * 原生层把方向键 / 确定键 / 媒体键转成 window.__mujianRemote('up'|'down'|'left'|'right'|'ok'|'play'|'pause'|'playpause'|'cancel')。
  */
