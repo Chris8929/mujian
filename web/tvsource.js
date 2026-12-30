@@ -312,7 +312,7 @@
   var LINE_TIMEOUT = 25000;      // 主播放单路看门狗
   var STALL_MS = 15000;          // 起播后持续假活卡顿的二次看门狗阈值
   var MAX_AUTO_HOPS = 30;        // 启动兜底：自动换好频道最多尝试几个
-  var PREVIEW_DEBOUNCE = 800;    // 焦点停留多久后开始静音预览
+  var PREVIEW_DEBOUNCE = 2000;   // 焦点在频道卡片上停留 2 秒后才开始静音预览（快速移动焦点不浪费请求）
   var PREVIEW_TIMEOUT = 9000;    // 预览单路看门狗
   var DIGIT_TIMEOUT = 1500;      // 数字键选台输入间隔
 
@@ -751,7 +751,7 @@
           '<div class="tv-prev-box">' +
             '<video id="tvPreviewVideo" muted playsinline webkit-playsinline preload="auto" poster="' + BLANK_POSTER + '"></video>' +
             '<div class="tv-prev-status" id="tvPreviewStatus">' +
-              (S.loading && !S.channels.length ? '正在加载信号源…' : (S.error && !S.channels.length ? '信号源不可用' : '上下选择频道即可实时预览')) +
+              (S.loading && !S.channels.length ? '正在加载信号源…' : (S.error && !S.channels.length ? '信号源不可用' : '上下选择频道，停留 2 秒自动预览')) +
             '</div>' +
             '<div class="tv-prev-tag">静音预览</div>' +
           '</div>' +
@@ -875,6 +875,11 @@
     if (show) { el.style.display = 'flex'; el.textContent = text; }
     else el.style.display = 'none';
   }
+  // 等待预览时的底部进度条（2 秒走满即开始加载预览）
+  function prevWait(on) {
+    var box = document.querySelector('.tv-prev-box');
+    if (box) box.classList.toggle('waiting', !!on);
+  }
   function releasePrevVideo() {
     var v = document.getElementById('tvPreviewVideo');
     if (!v) return;
@@ -890,6 +895,7 @@
   }
   function stopPreview() {
     if (S.prevTimer) { clearTimeout(S.prevTimer); S.prevTimer = 0; }
+    prevWait(false);
     dropPreview();
     releasePrevVideo();
   }
@@ -954,16 +960,20 @@
     var d = new Date(ts);
     return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
   }
-  function setPrevMeta(ch) {
+  function setPrevMeta(ch, waiting) {
     var n = document.getElementById('tvPrevName'); if (n) n.textContent = ch.name || '';
     var m = document.getElementById('tvPrevMeta');
-    if (m) m.textContent = (ch.group || '') + ' · ' + (ch.urls ? ch.urls.length : 0) + ' 路备线 · 确定键全屏观看' + (isFav(ch) ? ' · ★已收藏' : '');
+    var base = (ch.group || '') + ' · ' + (ch.urls ? ch.urls.length : 0) + ' 路备线 · 确定键全屏观看' + (isFav(ch) ? ' · ★已收藏' : '');
+    if (m) m.textContent = waiting === false ? base : (base + ' · 停留 2 秒加载预览…');
     var e = document.getElementById('tvEpgNow');
     if (e) {
       var info = epgNow(ch);
       e.innerHTML = info ? ('正在播：' + esc(info.cur.t) + (info.next ? '<br>接下来：' + esc(info.next.t) : '')) : '';
     }
-    prevStatus('即将预览…', true);
+    prevWait(true);
+    // 已有预览在播时不盖遮罩，只显示底部等待进度条 + 说明文字，等 2 秒后再切
+    if (S.preview) prevStatus('', false);
+    else prevStatus('停留 2 秒加载预览…', true);
   }
   function startPreview(idx) {
     var ch = S.channels[idx];
@@ -973,7 +983,7 @@
     var v = document.getElementById('tvPreviewVideo');
     if (!v) return;
     var pv = S.preview = { idx: idx, ch: ch, urlIdx: 0, hls: null, token: 0, wd: 0, done: false };
-    setPrevMeta(ch);
+    setPrevMeta(ch, false);
     startPreviewUrl(pv, ch.urls[0]);
   }
   function startPreviewUrl(pv, url) {
@@ -982,6 +992,7 @@
     if (pv.hls) { try { pv.hls.destroy(); } catch (e) {} pv.hls = null; }
     if (pv.wd) { clearTimeout(pv.wd); pv.wd = 0; }
     var token = pv.token = ++prevSeq;
+    prevWait(false);
     prevStatus('预览加载中…', true);
     try { v.muted = true; v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {}
     pv.wd = setTimeout(function () {
@@ -1040,19 +1051,33 @@
       prevStatus('该频道暂无可用预览信号', true);
     }
   }
-  // tv.js 焦点每次落到控件上都会回调这里：停在频道卡片上一小会儿就起预览
+  // tv.js 焦点每次落到控件上都会回调这里：焦点在频道卡片上停留满 2 秒才起预览
   function onFocus(el) {
     if (!S.menuOpen) return;
     var card = el && el.closest ? el.closest('.tv-channel') : null;
-    if (!card) return;
+    if (!card) {
+      // 焦点移到分类 / 顶部按钮等非频道控件：撤销尚未触发的预览等待（已在播的预览保留）
+      if (S.prevTimer) { clearTimeout(S.prevTimer); S.prevTimer = 0; }
+      prevWait(false);
+      if (!S.preview) prevStatus('', false);
+      return;
+    }
     var idx = parseInt(card.dataset.i, 10);
     if (isNaN(idx) || !S.channels[idx]) return;
-    if (S.preview && S.preview.idx === idx) return;
+    // 焦点回到正在预览的频道：保留已有预览，取消待发的切换
+    if (S.preview && S.preview.idx === idx) {
+      if (S.prevTimer) { clearTimeout(S.prevTimer); S.prevTimer = 0; }
+      prevWait(false);
+      return;
+    }
     if (S.prevTimer) clearTimeout(S.prevTimer);
     setPrevMeta(S.channels[idx]);
     S.prevTimer = setTimeout(function () {
       S.prevTimer = 0;
       if (!S.menuOpen) return;
+      // 触发时再核对一次焦点确实还停在这张卡片上，且没有切到别的预览
+      var f = document.querySelector('.tv-channel.tv-focus');
+      if (!f || parseInt(f.dataset.i, 10) !== idx) return;
       if (S.preview && S.preview.idx === idx) return;
       startPreview(idx);
     }, PREVIEW_DEBOUNCE);
