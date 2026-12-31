@@ -599,7 +599,8 @@
   // 前两条都拿不到时才退回 GitHub API 兜底。
   var UPDATE_MANIFEST_URLS = [
     'https://github.com/Chris8929/mujian/releases/latest/download/update.json',
-    'https://cdn.jsdelivr.net/gh/Chris8929/mujian@main/mujian/web/update.json'
+    'https://cdn.jsdelivr.net/gh/Chris8929/mujian@main/web/update.json',
+    'https://raw.githubusercontent.com/Chris8929/mujian/main/web/update.json'
   ];
   var REPO_RELEASES_PAGE = 'https://github.com/Chris8929/mujian/releases/latest';
   // phase: idle | checking | latest | available | downloading | ready | installing | permission | error

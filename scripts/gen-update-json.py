@@ -15,7 +15,7 @@
     1) 上传安装包附件、写好 Release 说明
     2) python3 scripts/gen-update-json.py      # 刷新 web/update.json
     3) 把 web/update.json 作为附件 update.json 再上传到刚发的 Release（releases/latest/download/update.json 即可命中）
-    4) 提交并推送 main，必要时刷新 jsDelivr 缓存：curl https://purge.jsdelivr.net/gh/Chris8929/mujian@main/mujian/web/update.json
+    4) 提交并推送 main，必要时刷新 jsDelivr 缓存：curl https://purge.jsdelivr.net/gh/Chris8929/mujian@main/web/update.json
 """
 import json
 import os
