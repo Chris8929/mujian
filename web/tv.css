@@ -707,18 +707,21 @@ html.tv .tvp-mini-prog i { position: absolute; left: 0; top: 0; bottom: 0; width
 html.tv .tvp-mini-prog #tpMiniBuf { background: rgba(255, 255, 255, 0.38); }
 html.tv .tvp-mini-prog #tpMiniPlay { background: #64d2ff; }
 html.tv .tvp-prog {
-  position: absolute; left: 60px; right: 60px; bottom: 132px; display: flex; align-items: center; gap: 18px;
+  /* Chrome 62 的 <button> 不认 left+right 双向拉伸（宽度会收缩成内容宽），必须显式给宽 */
+  position: absolute; left: 60px; bottom: 132px; width: calc(100% - 120px); box-sizing: border-box;
+  display: flex; align-items: center; gap: 0;
   padding: 14px 24px; border-radius: 16px; border: 2px solid transparent;
   background: rgba(10, 18, 30, 0.55); color: rgba(255, 255, 255, 0.94);
   font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
 }
 html.tv .tvp-prog.tv-focus { background: rgba(100, 210, 255, 0.22); border-color: rgba(100, 210, 255, 0.72); }
+html.tv .tvp-prog > * + * { margin-left: 18px; }
 html.tv .tvp-time { flex: 0 0 auto; min-width: 64px; text-align: center; }
-html.tv .tvp-prog-track { position: relative; flex: 1 1 auto; height: 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.22); }
+html.tv .tvp-prog-track { position: relative; flex: 1 1 auto; min-width: 0; height: 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.22); }
 html.tv .tvp-prog-track i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 999px; }
 html.tv .tvp-prog-buf { background: rgba(255, 255, 255, 0.34); }
 html.tv .tvp-prog-play { background: #64d2ff; }
-html.tv .tvp-prog-thumb { width: 22px; height: 22px; top: 50%; left: 0; margin: -11px 0 0 -11px; background: #fff; box-shadow: 0 0 12px rgba(100, 210, 255, 0.8); }
+html.tv .tvp-prog-track .tvp-prog-thumb { top: 50%; bottom: auto; width: 22px; height: 22px; margin: -11px 0 0 -11px; background: #fff; box-shadow: 0 0 12px rgba(100, 210, 255, 0.8); }
 
 html.tv .tvp-hud { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 4; opacity: 0; pointer-events: none; transition: opacity .2s ease; }
 html.tv .tvp-hud.show { opacity: 1; pointer-events: auto; }

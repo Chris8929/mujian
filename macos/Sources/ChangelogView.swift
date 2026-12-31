@@ -11,18 +11,20 @@ struct ChangelogEntry: Identifiable {
 
 enum ChangelogData {
     static let entries: [ChangelogEntry] = [
-        ChangelogEntry(version: "1.0.9", platform: "Android 手机（含 TV 功能）", date: "2026-12-31", items: [
-            "检查更新改用静态更新清单（Release 附件 update.json + raw 镜像），不再受 GitHub API 匿名限流影响",
-            "全部通道失败时提示改为中文，并新增「打开发布页」按钮直接前往 GitHub Releases 手动下载"
-        ]),
-        ChangelogEntry(version: "2.2.3", platform: "Android / iOS", date: "2026-12-31", items: [
-            "检查更新改用静态更新清单（Release 附件 update.json + raw 镜像），不再受 GitHub API 匿名限流影响",
-            "全部通道失败时提示改为中文，并新增「打开发布页」按钮直接前往 GitHub Releases 手动下载",
-            "Android 手机版补齐版本号识别：此前「我的」页会显示旧版本号、误报自身为可更新版本"
+        ChangelogEntry(version: "2.7.8", platform: "Android TV", date: "2026-12-31", items: [
+            "修复实体电视（Android 8 / WebView 62）上影视点播进度条不显示：进度条容器改为显式宽度，不再被旧内核收缩成 180px，轨道正常铺满",
+            "进度条时间与轨道的间距改用 margin（旧内核不支持 flex gap）；滑块尺寸与垂直居中修正"
         ]),
         ChangelogEntry(version: "2.7.7", platform: "Android TV", date: "2026-12-31", items: [
             "影视点播播放新增进度条：底部常驻细进度线（控制层隐藏时也可见）+ 呼出控制层后显示已播 / 总时长与进度条",
             "遥控器可在控制层内聚焦进度条：左右键快进 / 快退 10 秒，确定键播报当前时间；主画面左右键快进快退保持不变"
+        ]),
+        ChangelogEntry(version: "1.0.9", platform: "Android 手机（含 TV 功能）", date: "2026-12-31", items: [
+            "检查更新改用静态更新清单（Release 附件 update.json + raw 镜像），不再受 GitHub API 匿名限流影响",
+            "全部通道失败时提示改为中文，并新增「打开发布页」按钮直接前往 GitHub Releases 手动下载"
+        ]),
+        ChangelogEntry(version: "2.2.3", platform: "Windows", date: "2026-12-31", items: [
+            "隐藏全部短剧内容：去掉「短剧」频道与专区，推荐、专题、筛选、搜索、猜你喜欢中过滤短剧"
         ]),
         ChangelogEntry(version: "1.0.8", platform: "Android 手机（含 TV 功能）", date: "2026-12-31", items: [
             "同步手机版影视播放进度条：底部常驻细进度线，点画面呼出控制层后可查看已播 / 总时长并拖动跳转",
@@ -48,9 +50,6 @@ enum ChangelogData {
             "新增海报 / 封面图片磁盘缓存（上限 300MB，按最近使用淘汰）：先读本地缓存，未命中再联网下载并落盘，首页与筛选海报第二次打开直接读缓存"
         ]),
         ChangelogEntry(version: "2.6.5", platform: "macOS", date: "2026-12-31", items: [
-            "隐藏全部短剧内容：去掉「短剧」频道与专区，推荐、专题、筛选、搜索、猜你喜欢中过滤短剧"
-        ]),
-        ChangelogEntry(version: "2.2.3", platform: "Windows", date: "2026-12-31", items: [
             "隐藏全部短剧内容：去掉「短剧」频道与专区，推荐、专题、筛选、搜索、猜你喜欢中过滤短剧"
         ]),
         ChangelogEntry(version: "2.2.0", platform: "Android / iOS", date: "2026-12-31", items: [
