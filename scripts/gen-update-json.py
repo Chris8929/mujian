@@ -15,7 +15,10 @@
     1) 上传安装包附件、写好 Release 说明
     2) python3 scripts/gen-update-json.py      # 刷新 web/update.json
     3) 把 web/update.json 作为附件 update.json 再上传到刚发的 Release（releases/latest/download/update.json 即可命中）
-    4) 提交并推送 main，必要时刷新 jsDelivr 缓存：curl https://purge.jsdelivr.net/gh/Chris8929/mujian@main/web/update.json
+    4) 提交并推送 main（raw.githubusercontent.com/main/web/update.json 作为备用镜像）
+
+客户端取源：Release 附件 update.json 与 raw 镜像并行竞速，2.5 秒内都失败/未返回才用 GitHub API 兜底。
+注意：每次发版都要把 update.json 附到新 Release 上，否则 releases/latest/download/update.json 会 404（客户端会自动退回 raw / API）。
 """
 import json
 import os

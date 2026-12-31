@@ -595,11 +595,11 @@
   // ---------- 检查更新（Android 手机版 / iOS 版：手动点选检测 GitHub Releases，有新版本则下载并安装） ----------
   var REPO_RELEASES = 'https://api.github.com/repos/Chris8929/mujian/releases?per_page=30';
   // 静态更新清单：每次发版把 update.json 作为 Release 附件上传（releases/latest/download 永远指向最新 Release），
-  // 同时提交到仓库 main 分支供 jsDelivr 镜像；日常检测走这两条，不走 GitHub API，不受匿名 60 次/小时按 IP 限流影响。
-  // 前两条都拿不到时才退回 GitHub API 兜底。
+  // 同时提交到仓库 main 分支供 raw 镜像；日常检测走这两条，不走 GitHub API，不受匿名 60 次/小时按 IP 限流影响。
+  // （不用 jsDelivr：@分支 缓存可能滞留旧清单，purge 还有频率限制，会导致漏检新版本。）
+  // 两条都拿不到时才退回 GitHub API 兜底。
   var UPDATE_MANIFEST_URLS = [
     'https://github.com/Chris8929/mujian/releases/latest/download/update.json',
-    'https://cdn.jsdelivr.net/gh/Chris8929/mujian@main/web/update.json',
     'https://raw.githubusercontent.com/Chris8929/mujian/main/web/update.json'
   ];
   var REPO_RELEASES_PAGE = 'https://github.com/Chris8929/mujian/releases/latest';

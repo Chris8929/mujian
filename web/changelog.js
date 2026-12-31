@@ -2,11 +2,11 @@
 (function () {
   var DATA = [
     { v: '1.0.9', p: 'Android 手机（含 TV 功能）', d: '2026-12-31', items: [
-      '检查更新改用静态更新清单（Release 附件 update.json + jsDelivr 镜像），不再受 GitHub API 匿名限流影响',
+      '检查更新改用静态更新清单（Release 附件 update.json + raw 镜像），不再受 GitHub API 匿名限流影响',
       '全部通道失败时提示改为中文，并新增「打开发布页」按钮直接前往 GitHub Releases 手动下载'
     ] },
     { v: '2.2.3', p: 'Android / iOS', d: '2026-12-31', items: [
-      '检查更新改用静态更新清单（Release 附件 update.json + jsDelivr 镜像），不再受 GitHub API 匿名限流影响',
+      '检查更新改用静态更新清单（Release 附件 update.json + raw 镜像），不再受 GitHub API 匿名限流影响',
       '全部通道失败时提示改为中文，并新增「打开发布页」按钮直接前往 GitHub Releases 手动下载',
       'Android 手机版补齐版本号识别：此前「我的」页会显示旧版本号、误报自身为可更新版本'
     ] },
