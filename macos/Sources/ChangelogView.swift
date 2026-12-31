@@ -11,6 +11,10 @@ struct ChangelogEntry: Identifiable {
 
 enum ChangelogData {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "2.7.7", platform: "Android TV", date: "2026-12-31", items: [
+            "影视点播播放新增进度条：底部常驻细进度线（控制层隐藏时也可见）+ 呼出控制层后显示已播 / 总时长与进度条",
+            "遥控器可在控制层内聚焦进度条：左右键快进 / 快退 10 秒，确定键播报当前时间；主画面左右键快进快退保持不变"
+        ]),
         ChangelogEntry(version: "1.0.8", platform: "Android 手机（含 TV 功能）", date: "2026-12-31", items: [
             "同步手机版影视播放进度条：底部常驻细进度线，点画面呼出控制层后可查看已播 / 总时长并拖动跳转",
             "拖动进度条时控制层保持常亮，松手后 3.5 秒自动隐藏"

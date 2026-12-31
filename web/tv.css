@@ -701,6 +701,25 @@ html.tv .tvp-status .ps-actions .btn { padding: 11px 26px; font-size: 18px; }
 html.tv .tvp-status .ps-actions .btn + .btn { margin-left: 14px; }
 
 /* 控制层：上方片名、正中暂停 / 播放、下方数据源 / 清晰度 / 选集 */
+/* 点播播放器进度条：底部常驻细线（HUD 隐藏也可见）+ 控制层内可遥控聚焦的进度条 */
+html.tv .tvp-mini-prog { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; z-index: 5; background: rgba(255, 255, 255, 0.18); pointer-events: none; }
+html.tv .tvp-mini-prog i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; }
+html.tv .tvp-mini-prog #tpMiniBuf { background: rgba(255, 255, 255, 0.38); }
+html.tv .tvp-mini-prog #tpMiniPlay { background: #64d2ff; }
+html.tv .tvp-prog {
+  position: absolute; left: 60px; right: 60px; bottom: 132px; display: flex; align-items: center; gap: 18px;
+  padding: 14px 24px; border-radius: 16px; border: 2px solid transparent;
+  background: rgba(10, 18, 30, 0.55); color: rgba(255, 255, 255, 0.94);
+  font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
+}
+html.tv .tvp-prog.tv-focus { background: rgba(100, 210, 255, 0.22); border-color: rgba(100, 210, 255, 0.72); }
+html.tv .tvp-time { flex: 0 0 auto; min-width: 64px; text-align: center; }
+html.tv .tvp-prog-track { position: relative; flex: 1 1 auto; height: 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.22); }
+html.tv .tvp-prog-track i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 999px; }
+html.tv .tvp-prog-buf { background: rgba(255, 255, 255, 0.34); }
+html.tv .tvp-prog-play { background: #64d2ff; }
+html.tv .tvp-prog-thumb { width: 22px; height: 22px; top: 50%; left: 0; margin: -11px 0 0 -11px; background: #fff; box-shadow: 0 0 12px rgba(100, 210, 255, 0.8); }
+
 html.tv .tvp-hud { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 4; opacity: 0; pointer-events: none; transition: opacity .2s ease; }
 html.tv .tvp-hud.show { opacity: 1; pointer-events: auto; }
 html.tv .tvp.sheet-open .tvp-hud { opacity: 0; }

@@ -1636,6 +1636,28 @@
     }
     box.innerHTML = h;
   }
+  function tpProgUpdate() {
+    var v = document.getElementById('video'); if (!v) return;
+    var dur = v.duration, cur = v.currentTime || 0;
+    var ok = isFinite(dur) && dur > 0;
+    var pct = ok ? Math.max(0, Math.min(100, cur / dur * 100)) : 0;
+    var end = 0;
+    if (ok && v.buffered && v.buffered.length) {
+      for (var i = 0; i < v.buffered.length; i++) {
+        if (v.buffered.start(i) <= cur + 0.5 && v.buffered.end(i) >= cur - 0.5) { end = v.buffered.end(i); break; }
+        if (i === 0) end = v.buffered.end(0);
+      }
+    }
+    var bpct = ok ? Math.max(0, Math.min(100, end / dur * 100)) : 0;
+    function w(id, val) { var el = document.getElementById(id); if (el) el.style.width = val; }
+    w('tpProgPlay', pct + '%'); w('tpProgBuf', bpct + '%');
+    w('tpMiniPlay', pct + '%'); w('tpMiniBuf', bpct + '%');
+    var th = document.getElementById('tpProgThumb'); if (th) th.style.left = pct + '%';
+    var c = document.getElementById('tpCur'), d = document.getElementById('tpDur');
+    if (c) c.textContent = ppFmtTime(cur);
+    if (d) d.textContent = ok ? ppFmtTime(dur) : '--:--';
+    var box = document.getElementById('tpProg'); if (box) box.style.display = ok ? '' : 'none';
+  }
   function tpRefreshHud() {
     var p = S.player;
     if (!IS_TV || !p || !document.getElementById('tvPlayer')) return;
@@ -1654,11 +1676,12 @@
     if (ev) ev.textContent = (ep && (ep.epName || ('第' + (p.epIdx + 1) + '集'))) || '—';
     tpSyncPlayIcon();
     if (tpState.sheet) tpRenderSheet(tpState.sheet);
+    tpProgUpdate();
   }
   function tpSetFocus(kind) {
     tpState.focus = kind;
     if (kind === 'line' || kind === 'res' || kind === 'ep') tpState.lastPill = kind;
-    var sel = kind === 'stage' ? '#tpStage' : (kind === 'play' ? '#tpPlay' : tpHudPillSel(kind));
+    var sel = kind === 'stage' ? '#tpStage' : (kind === 'play' ? '#tpPlay' : (kind === 'prog' ? '#tpProg' : tpHudPillSel(kind)));
     try { if (window.__mujianFocus) window.__mujianFocus(sel); } catch (e) {}
   }
   function tpHideHud() {
@@ -1739,22 +1762,30 @@
     if (act === 'ok') {
       if (!tpState.hud || tpState.focus === 'stage') { tpShowHud(true); tpSetFocus('play'); }
       else if (tpState.focus === 'play') { tpTogglePlay(); }
+      else if (tpState.focus === 'prog') {
+        var cv = document.getElementById('tpCur'), dv = document.getElementById('tpDur');
+        tpShowOsd('当前 ' + ((cv && cv.textContent) || '00:00') + ' / ' + ((dv && dv.textContent) || '--:--'));
+        tpTouchHud();
+      }
       else { tpOpenSheet(tpState.focus); }
       return true;
     }
     if (act === 'up') {
       if (!tpState.hud || tpState.focus === 'stage') { tpShowHud(true); tpSetFocus('play'); }
       else if (tpState.focus === 'play') { tpHideHud(); }                 // 暂停键再往上：回到主画面
-      else { tpSetFocus('play'); tpTouchHud(); }
+      else if (tpState.focus === 'prog') { tpSetFocus('play'); tpTouchHud(); }
+      else { tpSetFocus('prog'); tpTouchHud(); }
       return true;
     }
     if (act === 'down') {
       if (!tpState.hud || tpState.focus === 'stage') { tpShowHud(true); tpSetFocus('play'); }
-      else if (tpState.focus === 'play') { tpSetFocus(tpState.lastPill || 'line'); tpTouchHud(); }
+      else if (tpState.focus === 'play') { tpSetFocus('prog'); tpTouchHud(); }
+      else if (tpState.focus === 'prog') { tpSetFocus(tpState.lastPill || 'line'); tpTouchHud(); }
       return true;
     }
     if (act === 'left' || act === 'right') {
       if (!tpState.hud || tpState.focus === 'stage') { tpSeek(act === 'right' ? 10 : -10); return true; }
+      if (tpState.focus === 'prog') { tpSeek(act === 'right' ? 10 : -10); tpTouchHud(); return true; }
       if (tpState.focus === 'play') return true;
       var order = tpPillOrder(), i = order.indexOf(tpState.focus);
       if (i < 0) i = 0;
@@ -1789,6 +1820,8 @@
       v.addEventListener('pause', sync);
       v.addEventListener('playing', sync);
       v.addEventListener('ended', sync);
+      var progEvents = ['timeupdate', 'loadedmetadata', 'durationchange', 'progress', 'seeked', 'play', 'pause', 'ended'];
+      for (var pi = 0; pi < progEvents.length; pi++) v.addEventListener(progEvents[pi], tpProgUpdate);
     }
     tpRefreshHud();
   }
@@ -2209,9 +2242,15 @@
         '<div class="tvp-bg" aria-hidden="true">' + (cov ? '<img src="' + attr(cov) + '" alt="" onerror="this.style.display=\'none\'">' : '') + '</div>' +
         '<div class="tvp-status player-status" id="playerStatus"></div>' +
       '</div>' +
+      '<div class="tvp-mini-prog" aria-hidden="true"><i id="tpMiniBuf"></i><i id="tpMiniPlay"></i></div>' +
       '<div class="tvp-hud" id="tpHud" aria-hidden="true">' +
         '<div class="tvp-top"><div class="tvp-title" id="tpTitle">' + esc(p.vod.vodName || '') + '</div><div class="tvp-sub" id="tpSub">' + esc(sub) + '</div></div>' +
         '<button class="tvp-play" id="tpPlay" data-act="tp-toggle" aria-label="播放或暂停">' + ppSvg('pause') + '</button>' +
+        '<button class="tvp-prog" id="tpProg" data-act="tp-prog" aria-label="播放进度">' +
+          '<span class="tvp-time" id="tpCur">00:00</span>' +
+          '<span class="tvp-prog-track"><i class="tvp-prog-buf" id="tpProgBuf"></i><i class="tvp-prog-play" id="tpProgPlay"></i><i class="tvp-prog-thumb" id="tpProgThumb"></i></span>' +
+          '<span class="tvp-time" id="tpDur">--:--</span>' +
+        '</button>' +
         '<div class="tvp-bottom">' +
           '<button class="tvp-opt" id="tpOptLine" data-act="tp-open" data-p="line"><span class="k">数据源</span><b id="tpOptLineV">—</b></button>' +
           '<button class="tvp-opt" id="tpOptRes" data-act="tp-open" data-p="res"><span class="k">清晰度</span><b id="tpOptResV">—</b></button>' +
@@ -2761,6 +2800,7 @@
       }
       case 'sb-go': if (SB.detail.data) sbPlay(SB.detail.data, SB.detail.lineIdx, SB.detail.epIdx); break;
       case 'tp-stage': if (!tpState.sheet && !tpState.hud) { tpShowHud(true); tpSetFocus('play'); } break;
+      case 'tp-prog': e.stopPropagation(); break;
       case 'tp-toggle': tpTogglePlay(); break;
       case 'tp-open': tpSetFocus(t.dataset.p || 'line'); tpOpenSheet(tpState.focus); break;
       case 'tp-sheet-mask':
