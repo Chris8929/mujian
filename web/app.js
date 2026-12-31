@@ -842,7 +842,7 @@
     }).catch(function (e) {
       var msg = updFriendlyError((e && e.message) || '网络异常');
       if (!manual) { UPD.phase = 'idle'; UPD.error = msg; updRefreshUi(); return; }
-      UPD.phase = 'error'; UPD.error = msg;
+      UPD.phase = 'error'; UPD.error = msg; UPD.open = !!manual;
       updRefreshUi();
       toast('检查更新失败：' + UPD.error);
     });
