@@ -331,7 +331,7 @@ html.and-lite .sd-empty { padding: 16px 10px; text-align: center; color: var(--t
 html.and-lite .sd-res-title { font-size: 17px; gap: 8px; }
 html.and-lite .sd-back { flex: 0 0 auto; padding: 6px 12px; font-size: 13px; }
 
-/* ---------- Android 手机版全屏播放器（html.and-lite；无详情页，HUD 1 秒自动隐藏） ---------- */
+/* ---------- Android 手机版全屏播放器（html.and-lite；无详情页，HUD 3.5 秒自动隐藏、底部进度线常驻） ---------- */
 html.and-lite .pp { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 80; background: #000; overflow: hidden; user-select: none; -webkit-user-select: none; }
 html.and-lite .pp-stage { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; background: #000; }
 html.and-lite .pp-stage video { width: 100%; height: 100%; object-fit: contain; background: #000; outline: none; }
@@ -364,6 +364,28 @@ html.and-lite .pp-bottom {
   padding: 36px calc(14px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));
   background: linear-gradient(0deg, rgba(0, 0, 0, 0.82), rgba(0, 0, 0, 0));
 }
+/* 控制层内的可拖动进度条 + 当前/总时长 */
+html.and-lite .pp-prog { flex: 0 0 100%; display: flex; align-items: center; gap: 10px; padding: 0 2px 2px; }
+html.and-lite .pp-prog-track { position: relative; flex: 1; height: 24px; display: flex; align-items: center; touch-action: none; }
+html.and-lite .pp-prog-track::before {
+  content: ''; position: absolute; left: 0; right: 0; height: 4px; border-radius: 99px; background: rgba(255, 255, 255, 0.28);
+}
+html.and-lite .pp-prog-buf, html.and-lite .pp-prog-play { position: absolute; left: 0; height: 4px; border-radius: 99px; width: 0; pointer-events: none; }
+html.and-lite .pp-prog-buf { background: rgba(255, 255, 255, 0.45); }
+html.and-lite .pp-prog-play { background: #3ec6d8; }
+html.and-lite .pp-prog-thumb {
+  position: absolute; left: 0; width: 13px; height: 13px; margin-left: -6.5px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.55); opacity: 0; pointer-events: none; transition: opacity .12s ease;
+}
+html.and-lite .pp-prog-track.scrubbing .pp-prog-thumb,
+html.and-lite .pp-prog-track:active .pp-prog-thumb { opacity: 1; }
+html.and-lite .pp-prog-meta { display: flex; align-items: center; gap: 5px; font-size: 12px; font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, 0.92); text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75); white-space: nowrap; }
+html.and-lite .pp-prog-sep { font-style: normal; color: rgba(255, 255, 255, 0.5); }
+/* HUD 隐藏时仍常驻的底部细进度线 */
+html.and-lite .pp-mini-prog { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; z-index: 5; background: rgba(255, 255, 255, 0.18); pointer-events: none; }
+html.and-lite .pp-mini-prog i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; }
+html.and-lite .pp-mini-prog #ppMiniBuf { background: rgba(255, 255, 255, 0.38); }
+html.and-lite .pp-mini-prog #ppMiniPlay { background: #3ec6d8; }
 html.and-lite .pp-chip {
   display: inline-flex; align-items: center; gap: 6px; height: 36px; max-width: 100%; padding: 0 13px; border-radius: 999px;
   background: rgba(22, 36, 60, 0.82); border: 1px solid rgba(255, 255, 255, 0.16); color: #e8eef7;

@@ -1247,7 +1247,7 @@
   function currentLine() { return S.player ? S.player.lines[S.player.lineIdx] : null; }
   function currentEp() { var l = currentLine(); return l ? (l.epList || [])[S.player.epIdx] : null; }
 
-  // ---------- 安卓手机版全屏播放器（无详情页；HUD 1 秒自动隐藏；横屏自动全屏） ----------
+  // ---------- 安卓手机版全屏播放器（无详情页；HUD 3.5 秒自动隐藏、底部进度线常驻；横屏自动全屏） ----------
   function ppSvg(kind) {
     if (kind === 'pause') return '<svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>';
     if (kind === 'play') return '<svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor"><path d="M8 5.2v13.6c0 .8.9 1.3 1.6.9l11-6.8c.6-.4.6-1.4 0-1.8l-11-6.8c-.7-.4-1.6.1-1.6.9z"/></svg>';
@@ -1274,12 +1274,19 @@
           '<div class="pp-title"><span id="playerTitle">' + esc(p.vod.vodName) + '</span><small id="playerSub">' + esc(sub) + '</small></div></div>' +
         '<button class="pp-play" id="ppToggle" data-act="pp-toggle" aria-label="播放/暂停">' + ppSvg('pause') + '</button>' +
         '<div class="pp-bottom">' +
+          '<div class="pp-prog" id="ppProg">' +
+            '<div class="pp-prog-track" id="ppProgTrack" data-act="pp-prog">' +
+              '<i class="pp-prog-buf" id="ppProgBuf"></i><i class="pp-prog-play" id="ppProgPlay"></i><i class="pp-prog-thumb" id="ppProgThumb"></i>' +
+            '</div>' +
+            '<div class="pp-prog-meta"><span id="ppCur">00:00</span><i class="pp-prog-sep">/</i><span id="ppDur">--:--</span></div>' +
+          '</div>' +
           '<button class="pp-chip" id="ppSrc" data-act="pp-sheet">线路</button>' +
           '<button class="pp-chip" id="ppRes" data-act="pp-sheet">清晰度</button>' +
           '<button class="pp-chip" id="ppEp" data-act="pp-sheet" style="display:none">选集</button>' +
           '<button class="pp-chip pp-fs" id="ppFs" data-act="pp-fs">' + ppFsIcon(false) + '<span>全屏</span></button>' +
         '</div>' +
       '</div>' +
+      '<div class="pp-mini-prog" id="ppMiniProg" aria-hidden="true"><i id="ppMiniBuf"></i><i id="ppMiniPlay"></i></div>' +
       '<div class="pp-sheet-wrap hidden" id="ppSheetWrap">' +
         '<div class="pp-mask" data-act="pp-mask"></div>' +
         '<div class="pp-sheet"><div class="pp-sheet-head"><b>视频源与清晰度</b><button data-act="pp-sheet-close" aria-label="关闭">✕</button></div><div class="pp-sheet-body" id="ppSheetBody"></div></div>' +
@@ -1295,6 +1302,85 @@
     b.__st = st;
     b.innerHTML = ppSvg(st);
   }
+  // ---------- 播放器进度条（常驻底部细线 + 控制层内可拖动条与时间） ----------
+  function ppFmtTime(s) {
+    if (!isFinite(s) || s < 0) s = 0;
+    s = Math.floor(s);
+    var hh = Math.floor(s / 3600), mm = Math.floor((s % 3600) / 60), ss = s % 60;
+    return (hh ? (hh + ':' + ('0' + mm).slice(-2)) : ('0' + mm).slice(-2)) + ':' + ('0' + ss).slice(-2);
+  }
+  function ppProgUpdate() {
+    var v = document.getElementById('video'); if (!v) return;
+    var dur = v.duration, cur = v.currentTime || 0;
+    var ok = isFinite(dur) && dur > 0;
+    var pct = ok ? Math.max(0, Math.min(100, cur / dur * 100)) : 0;
+    var end = 0;
+    if (ok && v.buffered && v.buffered.length) {
+      for (var i = 0; i < v.buffered.length; i++) {
+        if (v.buffered.start(i) <= cur + 0.5 && v.buffered.end(i) >= cur - 0.5) { end = v.buffered.end(i); break; }
+        if (i === 0) end = v.buffered.end(0);
+      }
+    }
+    var bpct = ok ? Math.max(0, Math.min(100, end / dur * 100)) : 0;
+    function w(id, val) { var el = document.getElementById(id); if (el) el.style.width = val; }
+    w('ppProgPlay', pct + '%'); w('ppProgBuf', bpct + '%');
+    w('ppMiniPlay', pct + '%'); w('ppMiniBuf', bpct + '%');
+    var th = document.getElementById('ppProgThumb'); if (th) th.style.left = pct + '%';
+    var c = document.getElementById('ppCur'), d = document.getElementById('ppDur');
+    if (c) c.textContent = ppFmtTime(cur);
+    if (d) d.textContent = ok ? ppFmtTime(dur) : '--:--';
+    var box = document.getElementById('ppProg'); if (box) box.style.display = ok ? '' : 'none';
+  }
+  var ppProgDragging = false;
+  function ppProgSeekAt(tr, clientX) {
+    var v = document.getElementById('video');
+    if (!v || !isFinite(v.duration) || v.duration <= 0) return;
+    var r = tr.getBoundingClientRect(); if (!r.width) return;
+    var ratio = Math.max(0, Math.min(1, (clientX - r.left) / r.width));
+    try { v.currentTime = ratio * v.duration; } catch (e) {}
+    ppProgUpdate();
+  }
+  function ppProgBind() {
+    var tr = document.getElementById('ppProgTrack'); if (!tr || tr.__bound) return;
+    tr.__bound = true;
+    tr.addEventListener('touchstart', function (e) {
+      var v = document.getElementById('video');
+      if (!v || !isFinite(v.duration) || v.duration <= 0) return;
+      e.preventDefault(); e.stopPropagation();
+      ppProgDragging = true; tr.classList.add('scrubbing');
+      clearTimeout(ppHudTimer); ppHudTimer = null; ppHudOn = true;
+      var h = document.getElementById('ppHud'); if (h) h.classList.add('show');
+      ppProgSeekAt(tr, e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].clientX : 0);
+    }, { passive: false });
+    tr.addEventListener('mousedown', function (e) {
+      var v = document.getElementById('video');
+      if (!v || !isFinite(v.duration) || v.duration <= 0) return;
+      e.preventDefault(); e.stopPropagation();
+      ppProgDragging = true; tr.classList.add('scrubbing');
+      clearTimeout(ppHudTimer); ppHudTimer = null; ppHudOn = true;
+      var h = document.getElementById('ppHud'); if (h) h.classList.add('show');
+      ppProgSeekAt(tr, e.clientX);
+    });
+  }
+  document.addEventListener('touchmove', function (e) {
+    if (!ppProgDragging) return;
+    var tr = document.getElementById('ppProgTrack'); if (!tr) return;
+    e.preventDefault(); e.stopPropagation();
+    if (e.changedTouches && e.changedTouches[0]) ppProgSeekAt(tr, e.changedTouches[0].clientX);
+  }, { passive: false });
+  document.addEventListener('mousemove', function (e) {
+    if (!ppProgDragging) return;
+    var tr = document.getElementById('ppProgTrack'); if (tr) ppProgSeekAt(tr, e.clientX);
+  });
+  function ppProgEndDrag() {
+    if (!ppProgDragging) return;
+    ppProgDragging = false;
+    var tr = document.getElementById('ppProgTrack'); if (tr) tr.classList.remove('scrubbing');
+    ppShowHud(true);
+  }
+  document.addEventListener('touchend', ppProgEndDrag);
+  document.addEventListener('touchcancel', ppProgEndDrag);
+  document.addEventListener('mouseup', ppProgEndDrag);
   function ppRefresh() {
     var p = S.player; if (!AND_LITE || !p) return;
     var line = currentLine(), ep = currentEp();
@@ -1357,7 +1443,7 @@
     ppHudOn = true;
     h.classList.add('show');
     clearTimeout(ppHudTimer); ppHudTimer = null;
-    if (autoHide !== false) ppHudTimer = setTimeout(ppHideHud, 1000);
+    if (autoHide !== false) ppHudTimer = setTimeout(ppHideHud, 3500);
   }
   function ppHideHud() {
     clearTimeout(ppHudTimer); ppHudTimer = null;
@@ -1436,6 +1522,8 @@
       v.addEventListener('pause', ppSyncPlayIcon);
       v.addEventListener('playing', ppSyncPlayIcon);
       v.addEventListener('ended', ppSyncPlayIcon);
+      var progEvents = ['timeupdate', 'loadedmetadata', 'durationchange', 'progress', 'seeked', 'play', 'pause', 'ended'];
+      for (var pi = 0; pi < progEvents.length; pi++) v.addEventListener(progEvents[pi], ppProgUpdate);
       // iPad 系统视频全屏（video.webkitEnterFullscreen）：进入即记「退出后继续播放」；全屏期间用户自己按了暂停则不续播。
       // 时序（模拟器实测）：退出时 webkitendfullscreen 先到（此刻仍在播），约 0.4s 后系统才补发 pause 把页面内视频停住，
       // 所以不能只在 endfullscreen 里续播——改为记下「退出后想续播」，等系统那次 pause 到来时再恢复播放。
@@ -1473,6 +1561,8 @@
     ppRefresh();
     ppApplyLayout(true);
     ppSyncPlayIcon();
+    ppProgBind();
+    ppProgUpdate();
   }
   function ppTeardown() {
     clearTimeout(ppHudTimer); ppHudTimer = null; ppHudOn = false; ppSheetOpen = false; ppFsState = null; ppPending = null;
@@ -2676,6 +2766,7 @@
       case 'tp-sheet-mask':
       case 'tp-sheet-close': tpAfterPick(); break;
       case 'pp-stage': ppToggleHud(); break;
+      case 'pp-prog': e.stopPropagation(); break;   // 进度条点击/拖动不触发 HUD 切换
       case 'pp-toggle': {
         var pv = document.getElementById('video');
         if (S.player) { S.player._fsWantResume = false; }  // 用户主动点了播放/暂停：取消「退出系统全屏后续播」的待办

@@ -11,6 +11,10 @@ struct ChangelogEntry: Identifiable {
 
 enum ChangelogData {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "2.2.2", platform: "Android / iOS", date: "2026-12-31", items: [
+            "影视全屏播放新增进度条：底部常驻细进度线，点画面呼出控制层后可查看已播 / 总时长并拖动跳转",
+            "拖动进度条时保持控制层常亮，松手后 3.5 秒自动隐藏"
+        ]),
         ChangelogEntry(version: "2.6.6", platform: "macOS", date: "2026-12-31", items: [
             "新增海报 / 封面图片磁盘缓存（上限 300MB，按最近使用淘汰）：先读本地缓存，未命中再联网下载并落盘"
         ]),
