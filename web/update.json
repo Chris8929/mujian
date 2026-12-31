@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-31T21:33:21+08:00",
+  "updated": "2026-12-31T21:37:21+08:00",
   "releases": {
     "android": {
       "version": "2.2.3",
@@ -16,7 +16,7 @@
       "tag": "v2.2.3-phone",
       "name": "Mujian-2.2.3-ios-unsigned.ipa",
       "url": "https://github.com/Chris8929/mujian/releases/download/v2.2.3-phone/Mujian-2.2.3-ios-unsigned.ipa",
-      "size": 5537620,
+      "size": 5537691,
       "page": "https://github.com/Chris8929/mujian/releases/tag/v2.2.3-phone",
       "published": "2026-12-31T13:28:22Z",
       "notes": "手机版 2.2.3（Android versionCode 17 / iOS build 8）\n\n1. 检查更新改用静态更新清单（Release 附件 update.json + jsDelivr 镜像），不再受 GitHub API 匿名限流（共享出口 IP 每小时 60 次）影响，启动自动检测与手动检测都更稳\n2. 三条通道全部失败时提示改为中文说明，并新增「打开发布页」按钮，可一键到 GitHub Releases 手动下载\n3. Android 手机版补齐版本号识别（UA 追加 MujianAndroid/2.2.3）：此前「我的」页显示旧版本号、会误报自身为可更新版本\n\n安装：下载 暮见-2.2.3-android.apk（或 Mujian-2.2.3-android.apk）直接覆盖安装；iOS 为未签名 ipa，按原有方式自签。"

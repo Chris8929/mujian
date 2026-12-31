@@ -673,37 +673,38 @@
     };
   }
 
-  function updWithTimeout(p, ms) {
-    return new Promise(function (resolve, reject) {
-      var done = false;
-      var timer = setTimeout(function () { if (!done) { done = true; reject(new Error('timeout')); } }, ms);
-      p.then(function (v) { if (!done) { done = true; clearTimeout(timer); resolve(v); } },
-             function (e) { if (!done) { done = true; clearTimeout(timer); reject(e); } });
-    });
-  }
-
-  /** 依次尝试：Release 附件 update.json → jsDelivr 镜像 update.json → GitHub API 兜底 */
+  /**
+   * 取更新数据：静态清单三条地址并行请求、谁先成功用谁（任一地址卡住不拖慢整体）；
+   * 2.5 秒内清单都没回来、或清单全部失败时，再放 GitHub API 兜底。
+   */
   function loadUpdateSource() {
-    var urls = UPDATE_MANIFEST_URLS.concat([REPO_RELEASES]);
-    var lastErr = null;
-    function next(i) {
-      if (i >= urls.length) return Promise.reject(lastErr || new Error('网络异常'));
-      var isApi = i === urls.length - 1;
-      var u = urls[i] + (urls[i].indexOf('?') < 0 ? '?' : '&') + 't=' + Date.now();
-      return updWithTimeout(Api.getText(u), isApi ? 12000 : 8000).then(function (t) {
-        var d = JSON.parse(t);
-        if (isApi) {
+    var urls = UPDATE_MANIFEST_URLS;
+    return new Promise(function (resolve, reject) {
+      var failed = 0, done = false, lastErr = null, apiStarted = false;
+      function ok(src) { if (done) return; done = true; resolve(src); }
+      function fail(e) {
+        if (done) return;
+        lastErr = e || lastErr; failed++;
+        if (!apiStarted && failed >= urls.length) startApi();
+        else if (apiStarted && failed >= urls.length + 1) { done = true; reject(lastErr || new Error('网络异常')); }
+      }
+      function startApi() {
+        apiStarted = true;
+        Api.getText(REPO_RELEASES + '&t=' + Date.now()).then(function (t) {
+          var d = JSON.parse(t);
           if (d && !Array.isArray(d)) throw new Error((d && d.message) || '返回数据异常');
-          return { list: d };
-        }
-        if (!d || !d.releases) throw new Error('清单数据异常');
-        return { manifest: d };
-      }).catch(function (e) {
-        lastErr = e;
-        return next(i + 1);
+          ok({ list: d });
+        }).catch(fail);
+      }
+      urls.forEach(function (u) {
+        Api.getText(u + (u.indexOf('?') < 0 ? '?' : '&') + 't=' + Date.now()).then(function (t) {
+          var d = JSON.parse(t);
+          if (!d || !d.releases) throw new Error('清单数据异常');
+          ok({ manifest: d });
+        }).catch(fail);
       });
-    }
-    return next(0);
+      setTimeout(function () { if (!done && !apiStarted) startApi(); }, 2500);
+    });
   }
 
   /** 把底层英文报错翻译成用户能看懂的中文（GitHub 匿名限流最常见） */
