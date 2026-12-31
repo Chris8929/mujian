@@ -11,6 +11,21 @@ struct ChangelogEntry: Identifiable {
 
 enum ChangelogData {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "2.6.5", platform: "macOS", date: "2026-12-31", items: [
+            "隐藏全部短剧内容：去掉「短剧」频道与专区，推荐、专题、筛选、搜索、猜你喜欢中过滤短剧"
+        ]),
+        ChangelogEntry(version: "2.2.3", platform: "Windows", date: "2026-12-31", items: [
+            "隐藏全部短剧内容：去掉「短剧」频道与专区，推荐、专题、筛选、搜索、猜你喜欢中过滤短剧"
+        ]),
+        ChangelogEntry(version: "2.2.0", platform: "Android / iOS", date: "2026-12-31", items: [
+            "隐藏全部短剧内容：去掉「短剧」频道与专区，推荐、专题、筛选、搜索、猜你喜欢中过滤短剧"
+        ]),
+        ChangelogEntry(version: "2.7.5", platform: "Android TV", date: "2026-12-31", items: [
+            "隐藏全部短剧内容：去掉「短剧」频道与专区，首页推荐、专题、筛选、搜索、猜你喜欢中过滤短剧"
+        ]),
+        ChangelogEntry(version: "1.0.6", platform: "Android 手机（含 TV 功能）", date: "2026-12-31", items: [
+            "隐藏全部短剧内容：去掉「短剧」频道与专区，首页推荐、专题、筛选、搜索、猜你喜欢中过滤短剧"
+        ]),
         ChangelogEntry(version: "2.7.4", platform: "Android TV", date: "2026-12-31", items: [
             "图标与横幅右上角换回「TV」文字标识（与 2.7.2 一致）"
         ]),

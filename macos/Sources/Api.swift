@@ -170,34 +170,77 @@ final class Api {
         throw ApiError.server(msg.isEmpty ? "服务暂不可用" : msg)
     }
 
+    // MARK: 短剧内容全局隐藏（所有版本共用规则：名称含「短剧」的频道 / 分类 / 专题，或 flags 含「短剧」的影片一律过滤）
+
+    static func isShortDrama(_ text: String?) -> Bool {
+        (text ?? "").contains("短剧")
+    }
+    static func isShortDramaVod(_ v: Vod) -> Bool { isShortDrama(v.flags) }
+    static func dropShortVods(_ list: [Vod]) -> [Vod] { list.filter { !isShortDramaVod($0) } }
+    private static func cleanPaged(_ p: Paged) -> Paged {
+        let items = p.items ?? []
+        let kept = dropShortVods(items)
+        let hasNext = (p.hasNext ?? false) && !(items.count > 0 && kept.isEmpty)
+        return Paged(hasNext: hasNext, nextVal: p.nextVal, items: kept)
+    }
+
     // MARK: 业务接口
 
     func homeHeader() async throws -> HomeHeader {
-        try await post("/v2/api/home/header")
+        let h: HomeHeader = try await post("/v2/api/home/header")
+        return HomeHeader(
+            hotKeywordList: (h.hotKeywordList ?? []).filter { !Api.isShortDrama($0) },
+            channeList: (h.channeList ?? []).filter { !Api.isShortDrama($0.channelName) }
+        )
     }
 
     func firstScreen() async throws -> FirstScreen {
-        try await post("/v2/api/home/firstScreen")
+        let f: FirstScreen = try await post("/v2/api/home/firstScreen")
+        return FirstScreen(hotVodList: Api.dropShortVods(f.hotVodList ?? []))
     }
 
     func homeBody() async throws -> HomeBody {
-        try await post("/v2/api/home/body")
+        let b: HomeBody = try await post("/v2/api/home/body")
+        let topics: [Topic] = (b.vodTopicList ?? []).compactMap { t in
+            if Api.isShortDrama(t.topicName) { return nil }
+            let vods = Api.dropShortVods(t.vodList ?? [])
+            if (t.vodList ?? []).isEmpty || !vods.isEmpty {
+                return Topic(vodTopicId: t.vodTopicId, topicName: t.topicName, intro: t.intro, coverImg: t.coverImg, vodList: vods)
+            }
+            return nil
+        }
+        return HomeBody(vodTopicList: topics)
     }
 
     func childList(channelId: Int) async throws -> ChildList {
-        try await post("/v2/api/channel/childListView", ["channelId": channelId])
+        let c: ChildList = try await post("/v2/api/channel/childListView", ["channelId": channelId])
+        return ChildList(childChannelList: (c.childChannelList ?? []).filter { !Api.isShortDrama($0.channelName) })
     }
 
     func searchFilter(channelId: String = "") async throws -> FilterData {
-        try await post("/v1/api/search/getSearchFilter", ["channelId": channelId])
+        let d: FilterData = try await post("/v1/api/search/getSearchFilter", ["channelId": channelId])
+        let groups: [FilterGroup] = (d.filterList ?? []).compactMap { g in
+            let vals = (g.filterValueList ?? []).filter { !Api.isShortDrama($0.name) }
+            if (g.filterValueList ?? []).isEmpty || !vals.isEmpty {
+                return FilterGroup(filterName: g.filterName, filterValueList: vals)
+            }
+            return nil
+        }
+        return FilterData(filterList: groups, sortList: d.sortList)
     }
 
     func searchInit() async throws -> SearchInit {
-        try await post("/v1/api/search/init")
+        let d: SearchInit = try await post("/v1/api/search/init")
+        return SearchInit(
+            hotKeyword: Api.isShortDrama(d.hotKeyword) ? "" : d.hotKeyword,
+            guessKeywordList: (d.guessKeywordList ?? []).filter { !Api.isShortDrama($0) },
+            hotChannelList: (d.hotChannelList ?? []).filter { !Api.isShortDrama($0.channelName) }
+        )
     }
 
     func search(keyword: String, pageNo: Int, pageSize: Int = 21) async throws -> Paged {
-        try await post("/v1/api/search/search", ["keyword": keyword, "pageNo": pageNo, "pageSize": pageSize])
+        let p: Paged = try await post("/v1/api/search/search", ["keyword": keyword, "pageNo": pageNo, "pageSize": pageSize])
+        return Api.cleanPaged(p)
     }
 
     /// 条件筛选 / 频道列表 / 首页频道页共用：queryNow
@@ -214,7 +257,8 @@ final class Api {
             "queryValueJson": q,
             "sortType": sortType,
         ]
-        return try await post("/v1/api/search/queryNow", p)
+        let r: Paged = try await post("/v1/api/search/queryNow", p)
+        return Api.cleanPaged(r)
     }
 
     func vodDetail(vodId: Int) async throws -> VodDetail {
@@ -233,6 +277,7 @@ final class Api {
 
     func guessYouLike(vodId: Int, nextVal: String = "", count: Int = 12) async throws -> Paged {
         let p: [String: Any] = ["vodId": vodId, "nextCount": count, "nextVal": nextVal]
-        return try await post("/v2/api/vodInfo/guessYouLike", p)
+        let r: Paged = try await post("/v2/api/vodInfo/guessYouLike", p)
+        return Api.cleanPaged(r)
     }
 }

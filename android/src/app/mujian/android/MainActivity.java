@@ -236,7 +236,7 @@ public class MainActivity extends Activity {
                         conn.setReadTimeout(30000);
                         conn.setInstanceFollowRedirects(true);
                         conn.setUseCaches(false);
-                        conn.setRequestProperty("User-Agent", "MujianAndroid/2.1.9");
+                        conn.setRequestProperty("User-Agent", "MujianAndroid/2.2.0");
                         conn.setRequestProperty("Accept", "*/*");
                         conn.setRequestProperty("Accept-Encoding", "identity");
                         int code = conn.getResponseCode();

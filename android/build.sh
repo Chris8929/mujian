@@ -8,8 +8,8 @@ set -euo pipefail
 
 ROOT="${0:A:h}"
 REPO="${ROOT:h}"
-VERSION="2.1.9"
-VERSION_CODE=13
+VERSION="2.2.0"
+VERSION_CODE=14
 DIST="$REPO/../dist"
 OUT_APK="$DIST/暮见-$VERSION-android.apk"
 

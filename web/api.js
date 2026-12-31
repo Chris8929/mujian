@@ -202,6 +202,73 @@
     });
   }
 
+  // ---------- 短剧内容全局隐藏（所有版本共用） ----------
+  // 规则：频道 / 分类 / 专题名含「短剧」，或影片 flags（年份 / 类型 / 地区）里含「短剧」的一律过滤掉
+  var HIDE_SHORT_DRAMA = true;
+  function isShortDramaText(s) { return String(s || '').indexOf('短剧') >= 0; }
+  function isShortDramaVod(v) { return !!v && typeof v === 'object' && isShortDramaText(v.flags); }
+  function isShortDramaChan(c) { return !!c && typeof c === 'object' && (isShortDramaText(c.channelName) || isShortDramaText(c.name) || isShortDramaText(c.title)); }
+  function dropShortVods(list) {
+    if (!HIDE_SHORT_DRAMA || !list || typeof list.filter !== 'function') return list;
+    return list.filter(function (v) { return !isShortDramaVod(v); });
+  }
+  function dropShortChans(list) {
+    if (!HIDE_SHORT_DRAMA || !list || typeof list.filter !== 'function') return list;
+    return list.filter(function (c) { return !isShortDramaChan(c); });
+  }
+  // 分页列表（搜索 / 频道 / 猜你喜欢）：过滤后若本页全空但还有下一页，直接停止翻页，避免空跑
+  function cleanPaged(data) {
+    if (!HIDE_SHORT_DRAMA || !data || typeof data !== 'object') return data;
+    if (Array.isArray(data.items)) {
+      var before = data.items.length;
+      data.items = dropShortVods(data.items);
+      if (before && !data.items.length) data.hasNext = false;
+    }
+    return data;
+  }
+  function hideShortDrama(path, data) {
+    if (!HIDE_SHORT_DRAMA || !data || typeof data !== 'object') return data;
+    switch (path) {
+      case '/v2/api/home/header':
+        if (data.channeList) data.channeList = dropShortChans(data.channeList);
+        if (Array.isArray(data.hotKeywordList)) data.hotKeywordList = data.hotKeywordList.filter(function (k) { return !isShortDramaText(typeof k === 'string' ? k : (k && (k.keyword || k.name || k.word))); });
+        break;
+      case '/v2/api/home/firstScreen':
+        if (data.hotVodList) data.hotVodList = dropShortVods(data.hotVodList);
+        break;
+      case '/v2/api/home/body':
+        if (Array.isArray(data.vodTopicList)) {
+          data.vodTopicList = data.vodTopicList.filter(function (t) { return t && !isShortDramaChan(t); }).map(function (t) {
+            if (t && Array.isArray(t.vodList)) t.vodList = dropShortVods(t.vodList);
+            return t;
+          }).filter(function (t) { return t && (!Array.isArray(t.vodList) || t.vodList.length); });
+        }
+        break;
+      case '/v2/api/channel/childListView':
+        if (Array.isArray(data.childChannelList)) data.childChannelList = dropShortChans(data.childChannelList);
+        break;
+      case '/v1/api/search/getSearchFilter':
+        if (Array.isArray(data.filterList)) {
+          data.filterList = data.filterList.map(function (g) {
+            if (g && Array.isArray(g.filterValueList)) g.filterValueList = g.filterValueList.filter(function (o) { return !isShortDramaChan(o); });
+            return g;
+          }).filter(function (g) { return g && (!Array.isArray(g.filterValueList) || g.filterValueList.length); });
+        }
+        break;
+      case '/v1/api/search/init':
+        if (Array.isArray(data.hotChannelList)) data.hotChannelList = dropShortChans(data.hotChannelList);
+        if (Array.isArray(data.guessKeywordList)) data.guessKeywordList = data.guessKeywordList.filter(function (k) { return !isShortDramaText(k); });
+        if (isShortDramaText(data.hotKeyword)) data.hotKeyword = '';
+        break;
+      case '/v1/api/search/search':
+      case '/v1/api/search/queryNow':
+      case '/v2/api/vodInfo/guessYouLike':
+        cleanPaged(data);
+        break;
+    }
+    return data;
+  }
+
   /** 业务 POST：自动签名、解析信封，成功返回 data */
   function post(path, params) {
     var body = {};
@@ -217,7 +284,7 @@
       var env;
       try { env = JSON.parse(text); } catch (e) { throw new Error('返回数据异常'); }
       if (env && env.result === true) {
-        if (env.data !== undefined && env.data !== null) return env.data;
+        if (env.data !== undefined && env.data !== null) return hideShortDrama(path, env.data);
         if (env.data === null) return null;
       }
       var msg = ((env && env.msg) || '').trim();
