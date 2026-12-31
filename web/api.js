@@ -150,8 +150,12 @@
     try { localStorage.setItem('mujian.goodHost', h); } catch (e) {}
   }
 
-  /** 多线路对冲 POST：优先单路打已验证线路，超时未果再并发对冲；body 已含 sign */
-  function rawPost(path, payload) {
+  /** 服务端把并发 / 重复的同一请求判为「请求非法: 重复请求」 */
+  function isDuplicateMsg(m) { return /重复请求|请求非法/.test(m || ''); }
+
+  /** 多线路对冲 POST：优先单路打已验证线路，超时未果再并发对冲。
+   *  每次尝试都单独生成 requestId 并重新签名，避免服务端把并发对冲判成「重复请求」 */
+  function rawPost(path, baseBody) {
     var cands = [];
     var g = goodHost();
     var hasGood = !!(g && g.indexOf('http') === 0);
@@ -159,47 +163,72 @@
     for (var i = 0; i < POOL.length && cands.length < 5; i++) {
       if (cands.indexOf(POOL[i]) < 0) cands.push(POOL[i]);
     }
-    return new Promise(function (resolve, reject) {
-      var done = false, left = cands.length, launched = 0, timer = null, hedge = null, lastMsg = '';
-      function finish(err, val) {
-        if (done) return;
-        done = true;
-        if (timer) clearTimeout(timer);
-        if (hedge) clearTimeout(hedge);
-        if (err) reject(err); else resolve(val);
-      }
-      timer = setTimeout(function () { finish(new Error('线路连接超时，请重试')); }, 18000);
-      function launch(h) {
-        launched++;
-        transport('POST', h + path, payload).then(function (res) {
-          if (res && res.status >= 200 && res.status < 300) {
-            var env = null;
-            try { env = JSON.parse(res.text); } catch (e) {}
-            if (env && env.result === true) {
-              rememberHost(h);
-              finish(null, res.text);
-              return;
+    function payloadFor() {
+      var b = {};
+      for (var k in baseBody) b[k] = baseBody[k];
+      b.requestId = uuid32();
+      b.sign = sign(b);
+      return JSON.stringify(b);
+    }
+    function attempt() {
+      return new Promise(function (resolve, reject) {
+        var done = false, left = cands.length, launched = 0, timer = null, hedge = null, lastMsg = '';
+        function finish(err, val) {
+          if (done) return;
+          done = true;
+          if (timer) clearTimeout(timer);
+          if (hedge) clearTimeout(hedge);
+          if (err) reject(err); else resolve(val);
+        }
+        timer = setTimeout(function () { finish(new Error('线路连接超时，请重试')); }, 18000);
+        function launch(h) {
+          launched++;
+          transport('POST', h + path, payloadFor()).then(function (res) {
+            if (res && res.status >= 200 && res.status < 300) {
+              var env = null;
+              try { env = JSON.parse(res.text); } catch (e) {}
+              if (env && env.result === true) {
+                rememberHost(h);
+                finish(null, res.text);
+                return;
+              }
+              // 业务失败（含「重复请求」）不能当成最终结果，继续等其他线路
+              var m = env && typeof env.msg === 'string' ? env.msg.trim() : '';
+              if (m) {
+                if (!isDuplicateMsg(m)) lastMsg = m;
+                else if (!lastMsg) lastMsg = m;
+              }
             }
-            // 同一请求并发对冲时，后到的几条会被服务端判为「重复请求」；不能把它当成最终结果，
-            // 继续等其他线路，直到拿到 result:true 或全部线路都失败。
-            var m = env && typeof env.msg === 'string' ? env.msg.trim() : '';
-            if (m) lastMsg = m;
+          }).catch(function () {}).then(function () {
+            left--;
+            if (left <= 0 && launched >= cands.length) finish(new Error(lastMsg || '线路连接失败，请稍后重试'));
+          });
+        }
+        if (hasGood) {
+          launch(cands[0]);
+          // 已验证线路 350ms 内没成功，再放出其余 4 路对冲
+          hedge = setTimeout(function () {
+            for (var k = 1; k < cands.length; k++) launch(cands[k]);
+          }, 350);
+        } else {
+          for (var j = 0; j < cands.length; j++) launch(cands[j]);
+        }
+      });
+    }
+    function run(n) {
+      return attempt().catch(function (err) {
+        var msg = (err && err.message) || '';
+        if (isDuplicateMsg(msg)) {
+          // 全部线路都回了「重复请求 / 请求非法」：换新 requestId 稍后自动再试一次
+          if (n < 2) {
+            return new Promise(function (res) { setTimeout(res, 260); }).then(function () { return run(n + 1); });
           }
-        }).catch(function () {}).then(function () {
-          left--;
-          if (left <= 0 && launched >= cands.length) finish(new Error(lastMsg || '线路连接失败，请稍后重试'));
-        });
-      }
-      if (hasGood) {
-        launch(cands[0]);
-        // 已验证线路 350ms 内没成功，再放出其余 4 路对冲，避免每次都并发触发服务端「重复请求」
-        hedge = setTimeout(function () {
-          for (var k = 1; k < cands.length; k++) launch(cands[k]);
-        }, 350);
-      } else {
-        for (var j = 0; j < cands.length; j++) launch(cands[j]);
-      }
-    });
+          throw new Error('服务繁忙，请稍后重试');
+        }
+        throw err;
+      });
+    }
+    return run(1);
   }
 
   // ---------- 短剧内容全局隐藏（所有版本共用） ----------
@@ -279,8 +308,7 @@
     if (params) {
       Object.keys(params).forEach(function (k) { body[k] = params[k]; });
     }
-    body.sign = sign(body);
-    return rawPost(path, JSON.stringify(body)).then(function (text) {
+    return rawPost(path, body).then(function (text) {
       var env;
       try { env = JSON.parse(text); } catch (e) { throw new Error('返回数据异常'); }
       if (env && env.result === true) {

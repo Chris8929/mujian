@@ -110,24 +110,30 @@ final class Api {
         lock.lock(); defer { lock.unlock() }; return goodHost
     }
 
-    private func rawPost(path: String, params: [String: Any]) async throws -> Data {
-        var body: [String: Any] = common
-        body["versionCode"] = versionCode
-        body["patchNumber"] = patchNumber
-        body["requestId"] = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
-        for (k, v) in params { body[k] = v }
-        body["sign"] = sign(body)
-        let payload = try JSONSerialization.data(withJSONObject: body, options: [.withoutEscapingSlashes])
+    /// 服务端把并发 / 重复的同一请求判为「请求非法: 重复请求」
+    private static func isDuplicateMsg(_ m: String) -> Bool {
+        m.contains("重复请求") || m.contains("请求非法")
+    }
 
+    /// 单轮对冲：每次尝试各自生成 requestId 并重新签名，只采纳信封 result == true 的响应
+    private func attemptPost(path: String, params: [String: Any]) async -> (data: Data?, msg: String) {
         // 候选线路：上次可用优先，其余按池顺序补足 5 条；全部并发（对冲请求），取最先成功者
         var candidates: [String] = []
         if let g = currentGood() { candidates.append(g) }
         for h in pool where candidates.count < 5 && !candidates.contains(h) { candidates.append(h) }
         let list = candidates
-        let winner: (String, Data)? = await withTaskGroup(of: (String, Data)?.self) { group in
+        let base: [String: Any] = params
+        let winner: (host: String, data: Data, ok: Bool, msg: String)? = await withTaskGroup(of: (host: String, data: Data, ok: Bool, msg: String)?.self) { group in
             for h in list {
                 group.addTask { [session] in
                     guard let url = URL(string: h + path) else { return nil }
+                    var body: [String: Any] = self.common
+                    body["versionCode"] = self.versionCode
+                    body["patchNumber"] = self.patchNumber
+                    body["requestId"] = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+                    for (k, v) in base { body[k] = v }
+                    body["sign"] = self.sign(body)
+                    guard let payload = try? JSONSerialization.data(withJSONObject: body, options: [.withoutEscapingSlashes]) else { return nil }
                     var req = URLRequest(url: url)
                     req.httpMethod = "POST"
                     req.timeoutInterval = 18
@@ -137,23 +143,63 @@ final class Api {
                     req.httpBody = payload
                     do {
                         let (d, r) = try await session.data(for: req)
-                        guard let http = r as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { return nil }
-                        return (h, d)
+                        guard let http = r as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { return (h, Data(), false, "") }
+                        guard let obj = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else {
+                            return (h, d, false, "返回数据异常")
+                        }
+                        if (obj["result"] as? Bool) == true {
+                            return (h, d, true, "")
+                        }
+                        let m = (obj["msg"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                        return (h, d, false, m)
                     } catch {
                         return nil
                     }
                 }
             }
+            var lastMsg = ""
             for await r in group {
-                if let r { group.cancelAll(); return r }
+                guard let r else { continue }
+                if r.ok {
+                    group.cancelAll()
+                    return r
+                }
+                // 业务失败（含「重复请求」）不能当成最终结果，继续等其他线路
+                if !r.msg.isEmpty {
+                    if !Api.isDuplicateMsg(r.msg) { lastMsg = r.msg }
+                    else if lastMsg.isEmpty { lastMsg = r.msg }
+                }
             }
-            return nil
+            return lastMsg.isEmpty ? nil : (host: "", data: Data(), ok: false, msg: lastMsg)
         }
-        guard let winner else {
-            throw ApiError.network
+        if let w = winner {
+            if w.ok {
+                remember(w.host)
+                return (w.data, "")
+            }
+            return (nil, w.msg)
         }
-        remember(winner.0)
-        return winner.1
+        return (nil, "")
+    }
+
+    private func rawPost(path: String, params: [String: Any]) async throws -> Data {
+        var lastMsg = ""
+        for attempt in 0..<3 {
+            let r = await attemptPost(path: path, params: params)
+            if let d = r.data { return d }
+            lastMsg = r.msg
+            if Api.isDuplicateMsg(lastMsg) {
+                // 全部线路都回了「重复请求 / 请求非法」：换新 requestId 稍后自动再试
+                if attempt < 2 {
+                    try? await Task.sleep(nanoseconds: 260_000_000)
+                    continue
+                }
+                throw ApiError.server("服务繁忙，请稍后重试")
+            }
+            if lastMsg.isEmpty { throw ApiError.network }
+            throw ApiError.server(lastMsg)
+        }
+        throw ApiError.server("服务繁忙，请稍后重试")
     }
 
     private func post<T: Decodable>(_ path: String, _ params: [String: Any] = [:], as type: T.Type = T.self) async throws -> T {

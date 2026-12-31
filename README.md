@@ -16,6 +16,7 @@
 - **搜索**：搜索历史、大家都在搜、热门频道；结果分页（Android 手机版已精简，见下）
 - **详情**：海报、评分、标签、简介展开、导演/主演；多线路切换、选集、猜你喜欢换一批、本地收藏
 - **macOS 双版本（2.6.0）**：主版本「暮见」播放时可随时点顶栏「小窗」缩为右下角可拖动小窗，同一播放器不断播；小窗只有播放/暂停、标题、放大、关闭，点击画面切换播放/暂停；小窗期间主界面可正常滚动、筛选、搜索、看其他影片详情，点「立即播放 / 选集」直接在小窗换片续播；开始播放自动收起详情、全屏「返回」一步回列表。同号变体「暮见·侧栏版」左侧固定播放画面、右侧「边看边找」栏（热门推荐 / 频道分类 / 搜索 + 侧栏内影片详情、线路与选集），同屏一直可见，点播放即换片；两个应用同源码同版本号 2.6.0，独立 Bundle ID 可同时安装，共用本地历史 / 收藏
+- **macOS 2.7.2（修复偶发「请求非法: 重复请求」）**：多线路对冲每次尝试单独生成 `requestId` 并重新签名，避免服务端把并发请求判重；只采纳信封 `result:true` 的响应，业务失败继续等其他线路；全部线路都回判重时自动换新 requestId 重试，仍失败提示「服务繁忙，请稍后重试」。`web/api.js` 与 `macos/Sources/Api.swift` 同步修复
 - **macOS 2.7.1（最大化收起底部面板 + 窗口置顶）**：客户端内「最大化」时自动收起底部「数据源 · 剧集」面板（侧栏TV版同步收起底部备线面板），退出最大化恢复原状态；影视 / 电视播放顶栏新增「置顶 / 已置顶」，菜单「窗口置顶」或 ⇧⌘T 可切换，三变体均可用（仅本次运行生效）
 - **macOS 侧栏TV版 + 客户端内最大化（2.7.0）**：新增第三个同号变体「暮见·侧栏TV版」（Bundle ID `app.mujian.mac.sidebartv`，可执行 `MuJianSidebarTV`，可与主版本 / 侧栏版同时安装）：侧栏版全部能力 + 电视直播，左侧导航在「搜索」与「我的」之间新增「电视」；电视首页内置 54 个央卫视高清频道（央视频道 / 卫视频道 / 少儿频道，台标随包本地加载），支持分类、收藏、最近观看、频道搜索；播放页（左侧固定直播画面）支持多备线自动切换（22s 看门狗、播放失败自动换下一条并记住可用线路）、上一台 / 下一台循环换台、收藏；右侧 372pt「换台」面板点选即切。侧栏版与侧栏TV版播放时顶栏新增「最大化 / 还原」：客户端窗口内铺满播放，收起左侧导航与右侧面板（窗口尺寸不变、播放不中断），再点或按 Esc 恢复。菜单 ⌘4 直达电视（仅侧栏 TV 版）
 - **电视版**：独立的 Android TV 应用（包名 `app.mujian.tv`，`LEANBACK_LAUNCHER` + 320×180 banner + 十尺大字号界面）；遥控器方向键做空间焦点导航（自动滚动到焦点），确定键点击 / 播放暂停，左右键快进快退 10 秒，返回键逐层退出；顶栏含「TV」标签，进入即全屏「看电视」界面（顶栏/底栏收起隐藏）：上下键换台、左右键换片源（备线）、菜单键/确定键调出频道菜单、返回键确认是否返回影视页；频道菜单左侧按分类展示自定义 M3U 信号源里的直播频道（同分类同名频道多条地址自动归并为备线），右侧小窗对焦点停留的频道约 0.8s 后自动静音预览；「⚙ 设置」可修改信号源、选择启动优先级（影视优先 / TV 优先）；
@@ -103,10 +104,10 @@ mkdir -p .secrets && printf '%s' '<你的appKey>' > .secrets/appkey.txt
 
 ```sh
 cd macos && ./build.sh
-# 产物（版本同号 2.7.1，独立 Bundle ID，可并存）：
-#   dist/暮见.app              dist/暮见-2.7.1-macOS-arm64.zip            （小窗版）
-#   dist/暮见·侧栏版.app       dist/暮见-侧栏版-2.7.1-macOS-arm64.zip     （侧栏版）
-#   dist/暮见·侧栏TV版.app     dist/暮见-侧栏TV版-2.7.1-macOS-arm64.zip   （侧栏版 + 电视直播）
+# 产物（版本同号 2.7.2，独立 Bundle ID，可并存）：
+#   dist/暮见.app              dist/暮见-2.7.2-macOS-arm64.zip            （小窗版）
+#   dist/暮见·侧栏版.app       dist/暮见-侧栏版-2.7.2-macOS-arm64.zip     （侧栏版）
+#   dist/暮见·侧栏TV版.app     dist/暮见-侧栏TV版-2.7.2-macOS-arm64.zip   （侧栏版 + 电视直播）
 cp -R ../dist/暮见.app ../dist/暮见·侧栏版.app ../dist/暮见·侧栏TV版.app /Applications/
 open /Applications/暮见.app
 open /Applications/暮见·侧栏版.app
@@ -200,6 +201,7 @@ xcrun simctl install booted ../dist/暮见.app && xcrun simctl launch booted app
 
 | 版本 | 日期 | 说明 |
 | --- | --- | --- |
+| macOS 2.7.2（修复偶发「请求非法: 重复请求」） | 2026-12-31 | 根因：对冲时同一份 body（同一 requestId）并发发往多条线路，服务端按 requestId 判重；macOS `Api.swift` 旧逻辑只看 HTTP 2xx 就采纳，判重响应抢答即报错。修复：`web/api.js` 与 `macos/Sources/Api.swift` 每次尝试单独生成 requestId 并重签、只采纳 `result===true`、优先保留非判重错误、全部判重时换新 requestId 自动重试（3 轮 / 260ms）、最终提示「服务繁忙，请稍后重试」。版本 2.7.2 / build 15，产物 `暮见-2.7.2-macOS-arm64.zip`、`暮见-侧栏版-2.7.2-macOS-arm64.zip`、`暮见-侧栏TV版-2.7.2-macOS-arm64.zip` | 编译通过；本机启动侧栏版首页数据加载正常。服务端判重路径未能本地复现（直连线路域名超时），靠代码逻辑对照确认 |
 | macOS 2.7.1（最大化收起底部数据源 / 剧集 + 窗口置顶） | 2026-12-31 | `PlayerView` 监听 `app.theater`：进入最大化自动收起底部「数据源 · 剧集」面板（`panelBeforeTheater` 记录，退出恢复；以最大化启动也在 `onAppear` 收起）；`TvPlayerView` 最大化时不渲染底部备线面板。`AppState.alwaysOnTop` + `applyWindowLevel()` 切换主窗口 `.floating` / `.normal`，播放顶栏「置顶 / 已置顶」按钮、菜单「窗口置顶」⇧⌘T，三变体通用；`MUJIAN_ONTOP=1` 调试钩子；版本 2.7.1 / build 14，产物 `暮见-2.7.1-macOS-arm64.zip`、`暮见-侧栏版-2.7.1-macOS-arm64.zip`、`暮见-侧栏TV版-2.7.1-macOS-arm64.zip` | 实跑截图：侧栏版最大化 + 置顶（窗口 layer=3、底部面板收起、顶栏「已置顶 / 还原分栏 / 选集」）；侧栏TV版最大化 + 置顶（layer=3、底部备线面板收起）；普通侧栏版回归（layer=0、底部线路面板与「收起选集」保留、顶栏「置顶 / 最大化」、底部 v2.7.1）。按钮点击与 ⇧⌘T 未做合成操作验证 |
 | macOS 侧栏TV版 + 客户端内最大化（macOS 2.7.0） | 2026-12-31 | 新增独立变体「暮见·侧栏TV版」（Bundle ID `app.mujian.mac.sidebartv`，可执行 `MuJianSidebarTV`，`MujianVariant=sidebar-tv`），`macos/build.sh` 一次编译产出三变体同号 2.7.0 / build 13；`AppSection` 新增 `tv`，左侧导航仅在 TV 变体于「搜索」与「我的」之间插入「电视」（⌘4）；`scripts/gen-macos-tv-data.py` 从 `web/tvsource.js` 的 `BUILTIN_M3U` / `LOCAL_LOGOS` 生成 `Sources/TvData.swift`（54 频道 / 121 地址 / 3 分类 / 本地台标 `Resources/tvlogo`）；新增 `TvModel.swift`（AVPlayer 直播、22s 看门狗、多备线自动切换 + 记忆可用备线 `mujian.tv.goodLine`、收藏 / 最近持久化）与 `TvView.swift`（电视首页频道网格 + 分类 / 搜索、播放页返回 / 收藏 / 上一台下一台 / 备线 chips / 错误重试换线、右侧 372pt「换台」面板）；影视与直播互斥。客户端内最大化：`AppState.theater`，`PlayerView` / `TvPlayerView` 顶栏「最大化 / 还原（分栏）」，最大化时收起左侧导航与右侧面板（宽度 0 + clipped，保留视图结构不中断播放），Esc / `onExitCommand` 或按钮还原，停播与切栏目自动退出。`web/changelog.js`、`ChangelogView.swift` 增 2.7.0 条目；产物 `mujian/dist/暮见-2.7.0-macOS-arm64.zip`、`暮见-侧栏版-2.7.0-macOS-arm64.zip`、`暮见-侧栏TV版-2.7.0-macOS-arm64.zip` | 本机实跑：侧栏导航顺序与「侧栏TV版 v2.7.0」、电视首页 54 频道 6 列网格与本地台标、★收藏 (2) / ◷最近 (3) 与星标；CCTV2 / CCTV3 主线路 https 起播并实拍出画、右侧换台当前频道 / 备线高亮；CCTV1 首测 12s 看门狗误切备线 2 出画（看门狗放宽 22s）；最大化截图（电视：侧栏与换台收起 / 顶栏「还原」/ 备线条保留；侧栏版影片：侧栏与边看边找收起 / 顶栏「还原分栏」/ 线路条保留）通过；普通侧栏版回归正常。未做合成点击验证换台 / 收藏 / 搜索按钮与 Esc 按键 |
 | TV 2.7.8 实体电视进度条修复（Android TV） | 2026-12-31 | 实体电视（Android 8 / WebView 62）上 2.7.7 点播进度条不显示：绝对定位 `<button>` 不认 `left+right` 双向拉伸，宽度被收缩成 180px、轨道 0 宽；`web/tv.css` 给 `.tvp-prog` 显式 `width: calc(100% - 120px)`，间距由 flex `gap` 改 margin（旧内核不支持 gap），滑块 `.tvp-prog-track .tvp-prog-thumb` 22×22 与居中修正；更新日志条目顺序改最新在前并补 2.7.8；Android TV 2.7.8 / versionCode 41、UA `MujianTV/2.7.8`；产物 `dist/暮见-2.7.8-android-tv.apk`（2,402,319 B）；Release `v2.7.8-tv` 附 `Mujian-2.7.8-android-tv.apk` 与 `update.json` | 实体电视（Panasonic 5S72Z_G20S / Android 8.0 / WebView 62）2.7.6 → 2.7.8 覆盖安装实机验证：点播《美顺与长生》48:21 正常起播，HUD 下键焦点 `#tpProg` 容器 1160 / 轨道 944 / 滑块 22 目检正常，右键 ×2 快进 10 秒恢复播放后确定 OSD「当前 00:55 / 48:21」已播 1.93%，HUD 自动隐藏后底部 4px 细线常驻并推进到 2.76% |
