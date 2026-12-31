@@ -1,7 +1,7 @@
 {
   "name": "mujian",
   "productName": "暮见",
-  "version": "2.2.4",
+  "version": "2.2.5",
   "description": "暮见 — 影视聚合客户端（Electron 桌面壳）",
   "main": "main.js",
   "private": true,

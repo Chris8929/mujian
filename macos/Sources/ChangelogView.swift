@@ -11,6 +11,26 @@ struct ChangelogEntry: Identifiable {
 
 enum ChangelogData {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "2.7.9", platform: "Android TV", date: "2026-12-31", items: [
+            "修复偶发报错「请求非法: 重复请求」：多线路对冲时每次尝试单独生成 requestId 并重新签名，避免服务端把并发请求判重",
+            "只采纳信封 result:true 的响应，业务失败继续等其他线路；全部线路都回重复请求时自动换新 requestId 重试，仍失败则提示「服务繁忙，请稍后重试」"
+        ]),
+        ChangelogEntry(version: "2.2.4", platform: "Android 手机", date: "2026-12-31", items: [
+            "修复偶发报错「请求非法: 重复请求」：多线路对冲时每次尝试单独生成 requestId 并重新签名，避免服务端把并发请求判重",
+            "只采纳信封 result:true 的响应，业务失败继续等其他线路；全部线路都回重复请求时自动换新 requestId 重试，仍失败则提示「服务繁忙，请稍后重试」"
+        ]),
+        ChangelogEntry(version: "1.0.10", platform: "Android 手机（含 TV 功能）", date: "2026-12-31", items: [
+            "修复偶发报错「请求非法: 重复请求」：多线路对冲时每次尝试单独生成 requestId 并重新签名，避免服务端把并发请求判重",
+            "只采纳信封 result:true 的响应，业务失败继续等其他线路；全部线路都回重复请求时自动换新 requestId 重试，仍失败则提示「服务繁忙，请稍后重试」"
+        ]),
+        ChangelogEntry(version: "2.2.4", platform: "iOS", date: "2026-12-31", items: [
+            "修复偶发报错「请求非法: 重复请求」：多线路对冲时每次尝试单独生成 requestId 并重新签名，避免服务端把并发请求判重",
+            "只采纳信封 result:true 的响应，业务失败继续等其他线路；全部线路都回重复请求时自动换新 requestId 重试，仍失败则提示「服务繁忙，请稍后重试」"
+        ]),
+        ChangelogEntry(version: "2.2.5", platform: "Windows", date: "2026-12-31", items: [
+            "修复偶发报错「请求非法: 重复请求」：多线路对冲时每次尝试单独生成 requestId 并重新签名，避免服务端把并发请求判重",
+            "只采纳信封 result:true 的响应，业务失败继续等其他线路；全部线路都回重复请求时自动换新 requestId 重试，仍失败则提示「服务繁忙，请稍后重试」"
+        ]),
         ChangelogEntry(version: "2.7.2", platform: "macOS", date: "2026-12-31", items: [
             "修复偶发报错「请求非法: 重复请求」：多线路对冲时每次尝试单独生成 requestId 并重新签名，避免服务端把并发请求判重",
             "只采纳信封 result:true 的响应，业务失败继续等其他线路；全部线路都回重复请求时自动换新 requestId 重试，仍失败则提示「服务繁忙，请稍后重试」"

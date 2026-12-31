@@ -12,8 +12,8 @@ set -euo pipefail
 
 ROOT="${0:A:h}"
 REPO="${ROOT:h}"
-VERSION="2.2.3"
-BUILD_NUM="8"
+VERSION="2.2.4"
+BUILD_NUM="9"
 BID="app.mujian.ios"
 EXE="MuJianIOS"
 DIST="$REPO/../dist"

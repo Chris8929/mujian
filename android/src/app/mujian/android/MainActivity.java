@@ -84,7 +84,7 @@ public class MainActivity extends Activity {
         s.setTextZoom(100);
         // 供共享 Web 客户端识别手机版自身版本号（「我的」页版本显示、应用内检查更新）
         String ua = s.getUserAgentString();
-        s.setUserAgentString((ua == null ? "" : ua) + " MujianAndroid/2.2.3");
+        s.setUserAgentString((ua == null ? "" : ua) + " MujianAndroid/2.2.4");
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -250,7 +250,7 @@ public class MainActivity extends Activity {
                         conn.setReadTimeout(30000);
                         conn.setInstanceFollowRedirects(true);
                         conn.setUseCaches(false);
-                        conn.setRequestProperty("User-Agent", "MujianAndroid/2.2.3");
+                        conn.setRequestProperty("User-Agent", "MujianAndroid/2.2.4");
                         conn.setRequestProperty("Accept", "*/*");
                         conn.setRequestProperty("Accept-Encoding", "identity");
                         int code = conn.getResponseCode();
