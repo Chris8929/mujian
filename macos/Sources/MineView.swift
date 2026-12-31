@@ -85,7 +85,7 @@ struct MineView: View {
                     .tracking(2)
                     .foregroundStyle(Theme.textPrimary)
                 HStack(spacing: 8) {
-                    Pill(text: AppInfo.isSidebar ? "macOS 侧栏版" : "macOS 原生版", color: Theme.accent)
+                    Pill(text: AppInfo.hasTV ? "macOS 侧栏TV版" : (AppInfo.isSidebar ? "macOS 侧栏版" : "macOS 原生版"), color: Theme.accent)
                     Pill(text: "v\(AppInfo.version)", color: Theme.mint)
                     Button("更新日志") { showChangelog = true }
                         .buttonStyle(.plain)
@@ -111,13 +111,21 @@ enum AppInfo {
     static let version: String = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.6.4"
     static let build: String = (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "8"
 
-    /// 发行变体：mini = 暮见（小窗版），sidebar = 暮见·侧栏版（播放/找片左右分栏）
-    enum Variant: String { case mini, sidebar }
+    /// 发行变体：mini = 暮见（小窗版），sidebar = 暮见·侧栏版（播放/找片左右分栏），
+    /// sidebarTV（sidebar-tv）= 暮见·侧栏TV版（侧栏版 + 电视直播，左侧导航「搜索」与「我的」之间多「电视」）
+    enum Variant: String { case mini, sidebar, sidebarTV = "sidebar-tv" }
     static let variant: Variant = {
         let raw = (Bundle.main.infoDictionary?["MujianVariant"] as? String) ?? "mini"
-        return raw == "sidebar" ? .sidebar : .mini
+        switch raw {
+        case "sidebar": return .sidebar
+        case "sidebar-tv": return .sidebarTV
+        default: return .mini
+        }
     }()
-    static var isSidebar: Bool { variant == .sidebar }
+    static var isSidebar: Bool { variant != .mini }
+    /// 侧栏 TV 版：侧栏版全部能力 + 电视直播
+    static var isSidebarTV: Bool { variant == .sidebarTV }
+    static var hasTV: Bool { variant == .sidebarTV }
     static let displayName: String = (Bundle.main.infoDictionary?["CFBundleDisplayName"] as? String) ?? "暮见"
     /// 侧栏版与主版本共用同一份本地记录（历史/收藏/搜索历史）
     static let defaults: UserDefaults = isSidebar ? (UserDefaults(suiteName: "app.mujian.mac") ?? .standard) : .standard

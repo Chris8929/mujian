@@ -294,6 +294,9 @@ struct PlayerView: View {
         }
         .onAppear { model.start() }
         .onDisappear { model.stop() }
+        .onExitCommand {
+            if AppInfo.isSidebar, app.theater { withAnimation(.easeInOut(duration: 0.16)) { app.theater = false } }
+        }
     }
 
     // MARK: 全屏 / 停靠（侧栏版）
@@ -589,12 +592,16 @@ struct PlayerView: View {
                 ProgressView().controlSize(.small)
             }
             if AppInfo.isSidebar {
-                HStack(spacing: 5) {
-                    Image(systemName: "sidebar.right").font(.system(size: 11, weight: .semibold))
-                    Text("右侧可边看边找")
+                Button {
+                    withAnimation(.easeInOut(duration: 0.16)) { app.theater.toggle() }
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: app.theater ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                        Text(app.theater ? "还原分栏" : "最大化")
+                    }
                 }
-                .font(.system(size: 11.5))
-                .foregroundStyle(Theme.textTertiary)
+                .buttonStyle(GhostButtonStyle(height: 30, horizontal: 12))
+                .help(app.theater ? "还原左侧导航与「边看边找」" : "在客户端窗口内最大化播放，收起左侧导航与「边看边找」（Esc 退出）")
             } else {
                 Button {
                     withAnimation(.easeInOut(duration: 0.16)) { app.playerMini = true }

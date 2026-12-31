@@ -15,17 +15,40 @@ struct ContentView: View {
             case .failed(let message):
                 LaunchFailedView(message: message)
             case .ready:
+                // 客户端内最大化：播放中收起左侧导航与右侧面板（不改窗口尺寸，结构保留以不中断播放）
+                let theater = AppInfo.isSidebar && app.theater && (app.player != nil || app.tvChannel != nil)
                 HStack(spacing: 0) {
                     SidebarView()
-                    Rectangle().fill(Theme.stroke).frame(width: 1)
-                    if AppInfo.isSidebar, let session = app.player {
+                        .frame(width: theater ? 0 : 86)
+                        .opacity(theater ? 0 : 1)
+                        .clipped()
+                        .allowsHitTesting(!theater)
+                    Rectangle().fill(Theme.stroke).frame(width: theater ? 0 : 1)
+                    if AppInfo.isSidebarTV, app.section == .tv {
+                        // 侧栏 TV 版「电视」栏目：未播放时是频道列表；播放后左侧固定直播画面，右侧「换台」面板
+                        if app.tvChannel != nil {
+                            TvPlayerView(model: app.tv)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            Rectangle().fill(Theme.stroke).frame(width: theater ? 0 : 1)
+                            TvSwitchPanel(model: app.tv)
+                                .frame(width: theater ? 0 : 372)
+                                .opacity(theater ? 0 : 1)
+                                .clipped()
+                                .allowsHitTesting(!theater)
+                        } else {
+                            TvHomeView(model: app.tv)
+                        }
+                    } else if AppInfo.isSidebar, let session = app.player {
                         // 侧栏版：左侧固定播放画面，右侧「边看边找」面板，同屏一直可见
                         PlayerView(session: session)
                             .id(session.id)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        Rectangle().fill(Theme.stroke).frame(width: 1)
+                        Rectangle().fill(Theme.stroke).frame(width: theater ? 0 : 1)
                         BrowseSidebarView()
-                            .frame(width: 372)
+                            .frame(width: theater ? 0 : 372)
+                            .opacity(theater ? 0 : 1)
+                            .clipped()
+                            .allowsHitTesting(!theater)
                     } else {
                         mainArea
                     }
@@ -67,6 +90,7 @@ struct ContentView: View {
         .animation(.easeOut(duration: 0.18), value: app.detailVod?.vodId)
         .animation(.easeOut(duration: 0.16), value: app.topicSheet?.vodTopicId)
         .animation(.easeOut(duration: 0.18), value: app.player?.id)
+        .animation(.easeOut(duration: 0.18), value: app.tvChannel?.id)
         .animation(.easeOut(duration: 0.18), value: app.toast)
         .preferredColorScheme(.dark)
         .frame(minWidth: 1060, minHeight: 700)
@@ -79,6 +103,7 @@ struct ContentView: View {
         case .home: HomeView()
         case .filter: FilterView()
         case .search: SearchView()
+        case .tv: TvHomeView(model: app.tv)
         case .mine: MineView()
         }
     }
@@ -96,10 +121,12 @@ struct SidebarView: View {
                 .padding(.top, 16)
                 .padding(.bottom, 14)
 
-            ForEach(AppSection.allCases) { s in
+            ForEach(AppSection.visible) { s in
                 SidebarButton(section: s, selected: app.section == s) {
-                    // 侧栏版播放中切栏目 = 结束播放并回到该栏目
+                    // 侧栏版播放中切栏目 = 结束播放并回到该栏目；电视直播同样随切栏目结束
+                    app.theater = false
                     if AppInfo.isSidebar, app.player != nil { app.player = nil }
+                    if s != .tv { app.tv.stop() }
                     app.section = s
                 }
             }
@@ -108,7 +135,7 @@ struct SidebarView: View {
 
             VStack(spacing: 2) {
                 if AppInfo.isSidebar {
-                    Text("侧栏版")
+                    Text(AppInfo.isSidebarTV ? "侧栏TV版" : "侧栏版")
                         .font(.system(size: 9.5, weight: .semibold))
                         .foregroundStyle(Theme.accent)
                 }

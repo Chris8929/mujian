@@ -23,6 +23,10 @@ struct MuJianApp: App {
                     .keyboardShortcut("2", modifiers: .command)
                 Button("我的") { app.section = .mine }
                     .keyboardShortcut("3", modifiers: .command)
+                if AppInfo.hasTV {
+                    Button("电视") { app.section = .tv }
+                        .keyboardShortcut("4", modifiers: .command)
+                }
                 Button("首页") { app.section = .home }
                     .keyboardShortcut("1", modifiers: .command)
             }

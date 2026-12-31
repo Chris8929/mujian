@@ -2,13 +2,14 @@ import SwiftUI
 import Combine
 
 enum AppSection: String, CaseIterable, Identifiable {
-    case home, filter, search, mine
+    case home, filter, search, tv, mine
     var id: String { rawValue }
     var title: String {
         switch self {
         case .home: return "首页"
         case .filter: return "筛选"
         case .search: return "搜索"
+        case .tv: return "电视"
         case .mine: return "我的"
         }
     }
@@ -17,8 +18,16 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .home: return "house.fill"
         case .filter: return "square.grid.2x2.fill"
         case .search: return "magnifyingglass"
+        case .tv: return "tv.fill"
         case .mine: return "bookmark.fill"
         }
+    }
+    /// 左侧导航实际显示的栏目：电视入口仅在侧栏 TV 变体出现，位于「搜索」与「我的」之间
+    static var visible: [AppSection] {
+        var out: [AppSection] = [.home, .filter, .search]
+        if AppInfo.hasTV { out.append(.tv) }
+        out.append(.mine)
+        return out
     }
 }
 
@@ -58,9 +67,12 @@ final class AppState: ObservableObject {
             if player == nil {
                 if playerMini { playerMini = false }
                 miniOrigin = nil
+                theater = false
             }
         }
     }
+    /// 侧栏版：客户端内最大化播放（窗口不变，收起左侧导航与右侧面板，播放画面铺满窗口）
+    @Published var theater = false
     /// 小窗版：false = 全屏播放，true = 右下角浮动小窗（同一个播放器实例不断播）
     @Published var playerMini = false
     /// 小窗版：小窗左上角在窗口内的坐标；nil 表示默认右下角
@@ -75,11 +87,28 @@ final class AppState: ObservableObject {
 
     let filterModel = FilterModel()
     let searchModel = SearchModel()
+    /// 电视直播（仅侧栏 TV 变体使用）
+    let tv = TvModel()
+    /// 镜像 tv.channel：由 AppState 发布，驱动界面在「频道列表」与「播放 + 换台」之间切换
+    @Published private(set) var tvChannel: TvChannel? = nil
+    private var tvObs: AnyCancellable?
     private var channelModels: [Int: ChannelModel] = [:]
 
     private var bootstrapped = false
     private var toastTask: Task<Void, Never>?
     private var homeTask: Task<Void, Never>?
+
+    init() {
+        tvObs = tv.$channel
+            .receive(on: RunLoop.main)
+            .sink { [weak self] ch in
+                guard let self else { return }
+                let hadChannel = self.tvChannel != nil
+                self.tvChannel = ch
+                // 仅在电视直播真正结束（从有频道变为无频道）时退出窗口内最大化
+                if hadChannel && ch == nil { self.theater = false }
+            }
+    }
 
     private let historyKey = "mujian.history"
     private let favoritesKey = "mujian.favorites"
@@ -179,6 +208,14 @@ final class AppState: ObservableObject {
         let env = ProcessInfo.processInfo.environment
         if let s = env["MUJIAN_SECTION"], let sec = AppSection(rawValue: s) { section = sec }
         if let c = env["MUJIAN_CHANNEL"], let id = Int(c) { selectedChannel = id }
+        if let ids = env["MUJIAN_TV_FAV"], !ids.isEmpty {
+            tv.seedFavorites(ids.split(separator: ",").map(String.init))
+        }
+        if let t = env["MUJIAN_TV_CHANNEL"], !t.isEmpty {
+            section = .tv
+            if let ch = TvCatalog.channel(named: t) { playTv(ch) }
+        }
+        if env["MUJIAN_THEATER"] == "1", AppInfo.isSidebar { theater = true }
         if let q = env["MUJIAN_QUERY"], !q.isEmpty { searchModel.submit(q) }
         if let v = env["MUJIAN_OPEN_VOD"], let id = Int(v) {
             detailVod = Vod(vodId: id, vodName: "加载中…", coverImg: nil)
@@ -212,12 +249,22 @@ final class AppState: ObservableObject {
 
     func startPlay(vod: Vod, lines: [PlayerLine], lineIndex: Int, epIndex: Int) {
         guard lines.indices.contains(lineIndex) else { return }
+        tv.stop()   // 影视与直播互斥
         addHistory(vod)
         // 开始播放即收起详情，避免全屏「返回」后还要再关一次详情弹层
         detailVod = nil
         // playerMini 保持当前值：全屏点的播放仍全屏；小窗里点另一部影片仍在小窗里续播
         player = PlaySession(vod: vod, lines: lines, lineIndex: lineIndex, epIndex: epIndex)
     }
+
+    /// 开始播放电视直播频道：与影视播放互斥
+    func playTv(_ ch: TvChannel) {
+        if player != nil { player = nil }
+        detailVod = nil
+        tv.play(ch)
+    }
+
+    func stopTv() { tv.stop() }
 
     // MARK: 本地历史 / 收藏
 
