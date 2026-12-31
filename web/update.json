@@ -1,35 +1,35 @@
 {
-  "updated": "2026-12-31T21:49:38+08:00",
+  "updated": "2026-12-31T23:57:11+08:00",
   "releases": {
     "android": {
-      "version": "2.2.3",
-      "tag": "v2.2.3-phone",
-      "name": "Mujian-2.2.3-android.apk",
-      "url": "https://github.com/Chris8929/mujian/releases/download/v2.2.3-phone/Mujian-2.2.3-android.apk",
+      "version": "2.2.4",
+      "tag": "v2.2.4-phone",
+      "name": "Mujian-2.2.4-android.apk",
+      "url": "https://github.com/Chris8929/mujian/releases/download/v2.2.4-phone/Mujian-2.2.4-android.apk",
       "size": 2369473,
-      "page": "https://github.com/Chris8929/mujian/releases/tag/v2.2.3-phone",
-      "published": "2026-12-31T13:28:22Z",
-      "notes": "手机版 2.2.3（Android versionCode 17 / iOS build 8）\n\n1. 检查更新改用静态更新清单（Release 附件 update.json + jsDelivr 镜像），不再受 GitHub API 匿名限流（共享出口 IP 每小时 60 次）影响，启动自动检测与手动检测都更稳\n2. 三条通道全部失败时提示改为中文说明，并新增「打开发布页」按钮，可一键到 GitHub Releases 手动下载\n3. Android 手机版补齐版本号识别（UA 追加 MujianAndroid/2.2.3）：此前「我的」页显示旧版本号、会误报自身为可更新版本\n\n安装：下载 暮见-2.2.3-android.apk（或 Mujian-2.2.3-android.apk）直接覆盖安装；iOS 为未签名 ipa，按原有方式自签。"
+      "page": "https://github.com/Chris8929/mujian/releases/tag/v2.2.4-phone",
+      "published": "2026-12-31T15:56:19Z",
+      "notes": "同步修复偶发报错「请求非法: 重复请求」：多线路对冲时每次尝试单独生成 requestId 并重新签名，避免服务端把并发请求判重；只采纳信封 result:true 的响应，业务失败继续等其他线路；全部线路都回判重时自动换新 requestId 重试，仍失败提示「服务繁忙，请稍后重试」。"
     },
     "ios": {
-      "version": "2.2.3",
-      "tag": "v2.2.3-phone",
-      "name": "Mujian-2.2.3-ios-unsigned.ipa",
-      "url": "https://github.com/Chris8929/mujian/releases/download/v2.2.3-phone/Mujian-2.2.3-ios-unsigned.ipa",
-      "size": 5537731,
-      "page": "https://github.com/Chris8929/mujian/releases/tag/v2.2.3-phone",
-      "published": "2026-12-31T13:28:22Z",
-      "notes": "手机版 2.2.3（Android versionCode 17 / iOS build 8）\n\n1. 检查更新改用静态更新清单（Release 附件 update.json + jsDelivr 镜像），不再受 GitHub API 匿名限流（共享出口 IP 每小时 60 次）影响，启动自动检测与手动检测都更稳\n2. 三条通道全部失败时提示改为中文说明，并新增「打开发布页」按钮，可一键到 GitHub Releases 手动下载\n3. Android 手机版补齐版本号识别（UA 追加 MujianAndroid/2.2.3）：此前「我的」页显示旧版本号、会误报自身为可更新版本\n\n安装：下载 暮见-2.2.3-android.apk（或 Mujian-2.2.3-android.apk）直接覆盖安装；iOS 为未签名 ipa，按原有方式自签。"
+      "version": "2.2.4",
+      "tag": "v2.2.4-phone",
+      "name": "Mujian-2.2.4-ios-unsigned.ipa",
+      "url": "https://github.com/Chris8929/mujian/releases/download/v2.2.4-phone/Mujian-2.2.4-ios-unsigned.ipa",
+      "size": 5538959,
+      "page": "https://github.com/Chris8929/mujian/releases/tag/v2.2.4-phone",
+      "published": "2026-12-31T15:56:19Z",
+      "notes": "同步修复偶发报错「请求非法: 重复请求」：多线路对冲时每次尝试单独生成 requestId 并重新签名，避免服务端把并发请求判重；只采纳信封 result:true 的响应，业务失败继续等其他线路；全部线路都回判重时自动换新 requestId 重试，仍失败提示「服务繁忙，请稍后重试」。"
     },
     "phone-tv": {
-      "version": "1.0.9",
-      "tag": "v1.0.9-phonetv",
-      "name": "Mujian-1.0.9-android-phone-tv.apk",
-      "url": "https://github.com/Chris8929/mujian/releases/download/v1.0.9-phonetv/Mujian-1.0.9-android-phone-tv.apk",
+      "version": "1.0.10",
+      "tag": "v1.0.10-phonetv",
+      "name": "Mujian-1.0.10-android-phone-tv.apk",
+      "url": "https://github.com/Chris8929/mujian/releases/download/v1.0.10-phonetv/Mujian-1.0.10-android-phone-tv.apk",
       "size": 2369473,
-      "page": "https://github.com/Chris8929/mujian/releases/tag/v1.0.9-phonetv",
-      "published": "2026-12-31T13:28:38Z",
-      "notes": "暮见·TV 手机版 1.0.9（versionCode 10）\n\n1. 同步检查更新改进：静态更新清单（update.json）+ jsDelivr 镜像优先，GitHub API 仅作兜底，不再动不动被匿名限流\n2. 限流/网络失败提示中文化，新增「打开发布页」按钮可直接前往 GitHub Releases 手动下载"
+      "page": "https://github.com/Chris8929/mujian/releases/tag/v1.0.10-phonetv",
+      "published": "2026-12-31T15:56:39Z",
+      "notes": "同步修复偶发报错「请求非法: 重复请求」：多线路对冲时每次尝试单独生成 requestId 并重新签名，避免服务端把并发请求判重；只采纳信封 result:true 的响应，业务失败继续等其他线路；全部线路都回判重时自动换新 requestId 重试，仍失败提示「服务繁忙，请稍后重试」。"
     }
   }
 }
