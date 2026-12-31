@@ -29,6 +29,8 @@ import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebViewClient;
 
 import java.io.ByteArrayOutputStream;
@@ -81,7 +83,16 @@ public class MainActivity extends Activity {
         s.setUseWideViewPort(true);
         s.setTextZoom(100);
 
-        web.setWebViewClient(new WebViewClient());
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                try {
+                    String u = request != null && request.getUrl() != null ? request.getUrl().toString() : null;
+                    if (ImageCache.isImage(request, u)) return ImageCache.get(MainActivity.this).serve(u);
+                } catch (Throwable t) { /* 任何异常都回退，让 WebView 自己加载 */ }
+                return null;
+            }
+        });
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onConsoleMessage(ConsoleMessage cm) {
@@ -236,7 +247,7 @@ public class MainActivity extends Activity {
                         conn.setReadTimeout(30000);
                         conn.setInstanceFollowRedirects(true);
                         conn.setUseCaches(false);
-                        conn.setRequestProperty("User-Agent", "MujianAndroid/2.2.0");
+                        conn.setRequestProperty("User-Agent", "MujianAndroid/2.2.1");
                         conn.setRequestProperty("Accept", "*/*");
                         conn.setRequestProperty("Accept-Encoding", "identity");
                         int code = conn.getResponseCode();

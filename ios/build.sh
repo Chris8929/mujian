@@ -12,8 +12,8 @@ set -euo pipefail
 
 ROOT="${0:A:h}"
 REPO="${ROOT:h}"
-VERSION="2.2.0"
-BUILD_NUM="5"
+VERSION="2.2.1"
+BUILD_NUM="6"
 BID="app.mujian.ios"
 EXE="MuJianIOS"
 DIST="$REPO/../dist"
@@ -56,7 +56,7 @@ build_sim() {
   local sdk; sdk="$(xcrun --sdk iphonesimulator --show-sdk-path)"
   echo "simulator sdk: $sdk"
   swiftc -O -disable-sandbox -parse-as-library -swift-version 5 -sdk "$sdk" -target arm64-apple-ios15.0-simulator \
-    -framework UIKit -framework WebKit \
+    -framework UIKit -framework WebKit -framework CryptoKit \
     "$ROOT"/Sources/*.swift -o "$TMP/$EXE"
   local app="$TMP/暮见.app"
   assemble "$TMP/$EXE" "$app" iphonesimulator
@@ -74,7 +74,7 @@ build_device() {
   local sdk; sdk="$(xcrun --sdk iphoneos --show-sdk-path)"
   echo "device sdk: $sdk"
   swiftc -O -disable-sandbox -parse-as-library -swift-version 5 -sdk "$sdk" -target arm64-apple-ios15.0 \
-    -framework UIKit -framework WebKit \
+    -framework UIKit -framework WebKit -framework CryptoKit \
     "$ROOT"/Sources/*.swift -o "$TMP/$EXE"
   local pay="$TMP/Payload"
   mkdir -p "$pay"

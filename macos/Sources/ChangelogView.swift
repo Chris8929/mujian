@@ -11,6 +11,21 @@ struct ChangelogEntry: Identifiable {
 
 enum ChangelogData {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "2.6.6", platform: "macOS", date: "2026-12-31", items: [
+            "新增海报 / 封面图片磁盘缓存（上限 300MB，按最近使用淘汰）：先读本地缓存，未命中再联网下载并落盘"
+        ]),
+        ChangelogEntry(version: "2.2.4", platform: "Windows", date: "2026-12-31", items: [
+            "新增海报 / 封面图片磁盘缓存（上限 300MB，按最近使用淘汰）：先读本地缓存，未命中再联网下载并落盘"
+        ]),
+        ChangelogEntry(version: "2.2.1", platform: "Android / iOS", date: "2026-12-31", items: [
+            "新增海报 / 封面图片磁盘缓存（上限 300MB，按最近使用淘汰）：先读本地缓存，未命中再联网下载并落盘"
+        ]),
+        ChangelogEntry(version: "2.7.6", platform: "Android TV", date: "2026-12-31", items: [
+            "新增海报 / 封面图片磁盘缓存（上限 300MB，按最近使用淘汰）：先读本地缓存，未命中再联网下载并落盘，首页与筛选海报第二次打开直接读缓存"
+        ]),
+        ChangelogEntry(version: "1.0.7", platform: "Android 手机（含 TV 功能）", date: "2026-12-31", items: [
+            "新增海报 / 封面图片磁盘缓存（上限 300MB，按最近使用淘汰）：先读本地缓存，未命中再联网下载并落盘，首页与筛选海报第二次打开直接读缓存"
+        ]),
         ChangelogEntry(version: "2.6.5", platform: "macOS", date: "2026-12-31", items: [
             "隐藏全部短剧内容：去掉「短剧」频道与专区，推荐、专题、筛选、搜索、猜你喜欢中过滤短剧"
         ]),

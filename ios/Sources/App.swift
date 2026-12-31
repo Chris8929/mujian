@@ -140,6 +140,7 @@ final class WebViewController: UIViewController, WKScriptMessageHandler, WKUIDel
         // 追加到默认 UA：页面据此显示 iOS 版本号 / 识别 iOS 壳
         cfg.applicationNameForUserAgent = "MujianIOS/\(version)"
         cfg.setURLSchemeHandler(LocalFileHandler(root: www), forURLScheme: "mujian")
+        cfg.setURLSchemeHandler(ImageProxyHandler(), forURLScheme: "mjimg")
 
         let ucc = WKUserContentController()
         ucc.add(self, name: "mujian")
@@ -282,6 +283,42 @@ final class WebViewController: UIViewController, WKScriptMessageHandler, WKUIDel
             window.mujianIOS.layout = o;
             try { window.dispatchEvent(new CustomEvent('mujianlayout', { detail: o })); } catch (e) {}
           };
+          // 图片磁盘缓存：http(s) 图片地址改写成 mjimg://i/<base64url>，由原生 ImageProxyHandler 先读本地缓存
+          (function () {
+            if (window.__mujianImgProxy) return;
+            window.__mujianImgProxy = true;
+            var P = 'mjimg://i/';
+            function enc(u) {
+              var bytes = new TextEncoder().encode(u), bin = '';
+              for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+              return btoa(bin).split('+').join('-').split('/').join('_').split('=').join('');
+            }
+            function fix(img) {
+              var s = img.getAttribute('src');
+              if (!s) return;
+              if (s.indexOf('http://') === 0 || s.indexOf('https://') === 0) {
+                try { img.setAttribute('src', P + enc(s)); } catch (e) {}
+              }
+            }
+            function scan(node) {
+              if (!node || node.nodeType !== 1) return;
+              if (node.tagName === 'IMG') fix(node);
+              if (node.querySelectorAll) {
+                var imgs = node.querySelectorAll('img[src]');
+                for (var i = 0; i < imgs.length; i++) fix(imgs[i]);
+              }
+            }
+            var mo = new MutationObserver(function (muts) {
+              for (var i = 0; i < muts.length; i++) {
+                var m = muts[i];
+                if (m.type === 'attributes') { if (m.target.tagName === 'IMG') fix(m.target); }
+                else { for (var k = 0; k < m.addedNodes.length; k++) scan(m.addedNodes[k]); }
+              }
+            });
+            var root = document.documentElement || document;
+            mo.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
+            scan(document.documentElement);
+          })();
         })();
         """
     }

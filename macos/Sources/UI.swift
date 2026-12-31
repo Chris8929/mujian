@@ -1,7 +1,8 @@
 import SwiftUI
 import AppKit
+import CryptoKit
 
-// MARK: - 图片加载（内存缓存 + 重试）
+// MARK: - 图片加载（内存缓存 + 磁盘缓存 300MB + 重试）
 
 final class ImageCache {
     static let shared = ImageCache()
@@ -10,30 +11,51 @@ final class ImageCache {
     private let lock = NSLock()
     private let session: URLSession
 
+    // 磁盘缓存：Application Support/Mujian/imgcache（300MB 上限，按 mtime 从旧到新淘汰）
+    private let diskQueue = DispatchQueue(label: "app.mujian.imagecache.disk", qos: .utility)
+    private let diskDir: URL
+    private let maxDiskBytes: Int64 = 300 * 1024 * 1024
+    private let trimToBytes: Int64 = 240 * 1024 * 1024
+    private let maxEntryBytes: Int = 30 * 1024 * 1024
+    private var totalDiskBytes: Int64 = -1
+
     private init() {
         cache.countLimit = 800
         let cfg = URLSessionConfiguration.default
         cfg.timeoutIntervalForRequest = 20
         cfg.timeoutIntervalForResource = 40
         session = URLSession(configuration: cfg)
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
+        diskDir = base.appendingPathComponent("Mujian/imgcache", isDirectory: true)
+        try? FileManager.default.createDirectory(at: diskDir, withIntermediateDirectories: true)
+        diskQueue.async { [weak self] in self?.rescanAndTrimLocked() }
     }
 
     func cached(_ url: URL) -> NSImage? { cache.object(forKey: url as NSURL) }
 
     func image(for url: URL) async -> NSImage? {
         if let c = cached(url) { return c }
+        // 1) 先读磁盘缓存（命中不再联网）
+        if let img = await readFromDisk(url) {
+            cache.setObject(img, forKey: url as NSURL)
+            return img
+        }
+        // 2) 未命中：同一 URL 合并下载，成功后落盘
         lock.lock()
         var task = inflight[url]
         if task == nil {
-            task = Task { [session] in
+            task = Task {
                 for attempt in 0..<2 {
                     if Task.isCancelled { return nil }
                     var req = URLRequest(url: url)
                     req.timeoutInterval = 20
                     req.setValue("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15", forHTTPHeaderField: "User-Agent")
-                    if let (data, resp) = try? await session.data(for: req),
+                    if let (data, resp) = try? await self.session.data(for: req),
                        let http = resp as? HTTPURLResponse, http.statusCode < 400,
+                       !data.isEmpty, data.count <= 30 * 1024 * 1024,
                        let img = NSImage(data: data) {
+                        self.writeToDisk(url, data: data)
                         return img
                     }
                     try? await Task.sleep(nanoseconds: UInt64(220_000_000 * (attempt + 1)))
@@ -50,6 +72,102 @@ final class ImageCache {
         inflight[url] = nil
         lock.unlock()
         return img
+    }
+
+    // MARK: 磁盘缓存
+
+    private func diskFile(for url: URL) -> URL {
+        let s = url.absoluteString
+        let digest = Insecure.MD5.hash(data: Data(s.utf8)).map { String(format: "%02x", $0) }.joined()
+        let rawExt = url.pathExtension.lowercased()
+        let ext = (rawExt.count >= 2 && rawExt.count <= 5 && rawExt.allSatisfy { $0.isLetter || $0.isNumber }) ? rawExt : "img"
+        return diskDir.appendingPathComponent(digest + "." + ext)
+    }
+
+    private func readFromDisk(_ url: URL) async -> NSImage? {
+        let f = diskFile(for: url)
+        return await withCheckedContinuation { (cont: CheckedContinuation<NSImage?, Never>) in
+            diskQueue.async {
+                let fm = FileManager.default
+                guard let attrs = try? fm.attributesOfItem(atPath: f.path),
+                      let size = attrs[.size] as? NSNumber, size.intValue > 0,
+                      let data = try? Data(contentsOf: f),
+                      let img = NSImage(data: data) else {
+                    cont.resume(returning: nil)
+                    return
+                }
+                try? fm.setAttributes([.modificationDate: Date()], ofItemAtPath: f.path)
+                cont.resume(returning: img)
+            }
+        }
+    }
+
+    private func writeToDisk(_ url: URL, data: Data) {
+        guard !data.isEmpty, data.count <= maxEntryBytes else { return }
+        diskQueue.async { [weak self] in
+            guard let self = self else { return }
+            let fm = FileManager.default
+            if !fm.fileExists(atPath: self.diskDir.path) {
+                try? fm.createDirectory(at: self.diskDir, withIntermediateDirectories: true)
+            }
+            let f = self.diskFile(for: url)
+            let tmp = self.diskDir.appendingPathComponent(f.lastPathComponent + "." + UUID().uuidString + ".tmp")
+            do {
+                try data.write(to: tmp)
+                if fm.fileExists(atPath: f.path) { try? fm.removeItem(at: f) }
+                try fm.moveItem(at: tmp, to: f)
+            } catch {
+                try? fm.removeItem(at: tmp)
+                return
+            }
+            if self.totalDiskBytes < 0 { self.rescanLocked() }
+            self.totalDiskBytes += Int64(data.count)
+            if self.totalDiskBytes > self.maxDiskBytes { self.trimLocked() }
+        }
+    }
+
+    private func rescanLocked() {
+        let fm = FileManager.default
+        var sum: Int64 = 0
+        if let names = try? fm.contentsOfDirectory(atPath: diskDir.path) {
+            for n in names {
+                let p = diskDir.appendingPathComponent(n)
+                if n.hasSuffix(".tmp") { try? fm.removeItem(at: p); continue }
+                if let attrs = try? fm.attributesOfItem(atPath: p.path), let size = attrs[.size] as? NSNumber {
+                    sum += size.int64Value
+                }
+            }
+        }
+        totalDiskBytes = sum
+    }
+
+    private func rescanAndTrimLocked() {
+        rescanLocked()
+        if totalDiskBytes > maxDiskBytes { trimLocked() }
+    }
+
+    /// 超限按 mtime 从旧到新删到 trimToBytes 以下（必须在 diskQueue 上调用）
+    private func trimLocked() {
+        if totalDiskBytes < 0 { rescanLocked() }
+        if totalDiskBytes <= maxDiskBytes { return }
+        let fm = FileManager.default
+        guard let names = try? fm.contentsOfDirectory(atPath: diskDir.path) else { return }
+        var items: [(URL, Int64, Date)] = []
+        for n in names where !n.hasSuffix(".tmp") {
+            let p = diskDir.appendingPathComponent(n)
+            if let attrs = try? fm.attributesOfItem(atPath: p.path),
+               let size = attrs[.size] as? NSNumber,
+               let mdate = attrs[.modificationDate] as? Date {
+                items.append((p, size.int64Value, mdate))
+            }
+        }
+        items.sort { $0.2 < $1.2 }
+        var sum = totalDiskBytes
+        for it in items {
+            if sum <= trimToBytes { break }
+            if (try? fm.removeItem(at: it.0)) != nil { sum -= it.1 }
+        }
+        totalDiskBytes = sum
     }
 }
 
