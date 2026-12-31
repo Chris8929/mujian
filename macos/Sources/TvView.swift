@@ -306,7 +306,8 @@ struct TvPlayerView: View {
                 VStack(spacing: 0) {
                     topBar(ch)
                     videoSurface(ch)
-                    bottomPanel(ch)
+                    // 客户端内最大化时收起底部备线 / 数据源面板，画面铺满窗口
+                    if !app.theater { bottomPanel(ch) }
                 }
             }
         }
@@ -355,6 +356,16 @@ struct TvPlayerView: View {
                 }
             }
             Button {
+                app.alwaysOnTop.toggle()
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: app.alwaysOnTop ? "pin.fill" : "pin")
+                    Text(app.alwaysOnTop ? "已置顶" : "置顶")
+                }
+            }
+            .buttonStyle(GhostButtonStyle(height: 30, horizontal: 12))
+            .help(app.alwaysOnTop ? "取消窗口置顶" : "窗口置顶，始终显示在其他窗口之上（⇧⌘T）")
+            Button {
                 withAnimation(.easeInOut(duration: 0.16)) { app.theater.toggle() }
             } label: {
                 HStack(spacing: 5) {
@@ -363,7 +374,7 @@ struct TvPlayerView: View {
                 }
             }
             .buttonStyle(GhostButtonStyle(height: 30, horizontal: 12))
-            .help(app.theater ? "还原左侧导航与「换台」" : "在客户端窗口内最大化观看，收起左侧导航与「换台」（Esc 退出）")
+            .help(app.theater ? "还原左侧导航、「换台」与底部数据源" : "在客户端窗口内最大化观看，收起左侧导航、「换台」与底部数据源（Esc 退出）")
             iconButton(model.isFav(ch.id) ? "star.fill" : "star",
                        tint: model.isFav(ch.id) ? Theme.accent : Theme.textPrimary,
                        help: model.isFav(ch.id) ? "取消收藏" : "收藏频道") {

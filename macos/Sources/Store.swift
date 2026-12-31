@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 import Combine
 
 enum AppSection: String, CaseIterable, Identifiable {
@@ -73,6 +74,17 @@ final class AppState: ObservableObject {
     }
     /// 侧栏版：客户端内最大化播放（窗口不变，收起左侧导航与右侧面板，播放画面铺满窗口）
     @Published var theater = false
+    /// 窗口置顶：开启后主窗口浮在其他应用窗口之上
+    @Published var alwaysOnTop = false {
+        didSet { applyWindowLevel() }
+    }
+
+    func applyWindowLevel() {
+        let lv: NSWindow.Level = alwaysOnTop ? .floating : .normal
+        for w in NSApp.windows where !(w is NSPanel) && w.styleMask.contains(.titled) {
+            if w.level != lv { w.level = lv }
+        }
+    }
     /// 小窗版：false = 全屏播放，true = 右下角浮动小窗（同一个播放器实例不断播）
     @Published var playerMini = false
     /// 小窗版：小窗左上角在窗口内的坐标；nil 表示默认右下角
@@ -216,6 +228,7 @@ final class AppState: ObservableObject {
             if let ch = TvCatalog.channel(named: t) { playTv(ch) }
         }
         if env["MUJIAN_THEATER"] == "1", AppInfo.isSidebar { theater = true }
+        if env["MUJIAN_ONTOP"] == "1" { alwaysOnTop = true }
         if let q = env["MUJIAN_QUERY"], !q.isEmpty { searchModel.submit(q) }
         if let v = env["MUJIAN_OPEN_VOD"], let id = Int(v) {
             detailVod = Vod(vodId: id, vodName: "加载中…", coverImg: nil)

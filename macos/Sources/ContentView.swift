@@ -95,6 +95,10 @@ struct ContentView: View {
         .preferredColorScheme(.dark)
         .frame(minWidth: 1060, minHeight: 700)
         .task { await app.bootstrap() }
+        .onAppear {
+            // 窗口就绪后应用置顶状态（环境钩子 MUJIAN_ONTOP=1 在启动早期设置时窗口可能尚未创建）
+            DispatchQueue.main.async { app.applyWindowLevel() }
+        }
     }
 
     @ViewBuilder

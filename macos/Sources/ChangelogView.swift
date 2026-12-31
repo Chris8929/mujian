@@ -11,6 +11,10 @@ struct ChangelogEntry: Identifiable {
 
 enum ChangelogData {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "2.7.1", platform: "macOS", date: "2026-12-31", items: [
+            "客户端内「最大化」时自动收起底部「数据源 · 剧集」面板（侧栏TV版同步收起底部备线面板），画面真正铺满窗口；退出最大化自动恢复原展开状态",
+            "新增窗口置顶：播放顶栏「置顶 / 已置顶」一键把窗口浮在其他应用之上，菜单「窗口置顶」或 ⇧⌘T 同样可切换（三变体均可用）"
+        ]),
         ChangelogEntry(version: "2.7.0", platform: "macOS", date: "2026-12-31", items: [
             "新增独立变体「暮见·侧栏TV版」（Bundle ID app.mujian.mac.sidebartv）：侧栏版全部能力 + 电视直播，可与主版本 / 侧栏版同时安装",
             "侧栏TV版左侧导航在「搜索」与「我的」之间新增「电视」：内置 54 个央卫视高清频道（央视频道 / 卫视频道 / 少儿频道），支持分类、收藏、最近观看与频道搜索",

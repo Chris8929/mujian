@@ -273,6 +273,8 @@ struct PlayerView: View {
     @EnvironmentObject var app: AppState
     @StateObject private var model: PlayerModel
     @State private var showPanel = true
+    /// 进入窗口内最大化前的选集面板展开状态，退出最大化时恢复
+    @State private var panelBeforeTheater = true
     @State private var dragBase: CGPoint? = nil
     /// 小窗进度条拖动中的临时比例（nil = 跟随实际播放进度）
     @State private var seekDrag: Double? = nil
@@ -292,8 +294,22 @@ struct PlayerView: View {
                 fullLayout
             }
         }
-        .onAppear { model.start() }
+        .onAppear {
+            model.start()
+            // 以最大化状态进入（调试钩子 / 恢复）时，底部「数据源 · 剧集」默认收起
+            if AppInfo.isSidebar, app.theater { panelBeforeTheater = showPanel; showPanel = false }
+        }
         .onDisappear { model.stop() }
+        .onChange(of: app.theater) { on in
+            // 客户端内最大化：自动收起底部「数据源 · 剧集」面板，让画面铺满；退出时恢复原状态
+            guard AppInfo.isSidebar else { return }
+            if on {
+                panelBeforeTheater = showPanel
+                withAnimation(.easeInOut(duration: 0.16)) { showPanel = false }
+            } else {
+                withAnimation(.easeInOut(duration: 0.16)) { showPanel = panelBeforeTheater }
+            }
+        }
         .onExitCommand {
             if AppInfo.isSidebar, app.theater { withAnimation(.easeInOut(duration: 0.16)) { app.theater = false } }
         }
@@ -591,6 +607,16 @@ struct PlayerView: View {
             if model.waiting && !model.resolving && model.error == nil {
                 ProgressView().controlSize(.small)
             }
+            Button {
+                app.alwaysOnTop.toggle()
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: app.alwaysOnTop ? "pin.fill" : "pin")
+                    Text(app.alwaysOnTop ? "已置顶" : "置顶")
+                }
+            }
+            .buttonStyle(GhostButtonStyle(height: 30, horizontal: 12))
+            .help(app.alwaysOnTop ? "取消窗口置顶" : "窗口置顶，始终显示在其他窗口之上（⇧⌘T）")
             if AppInfo.isSidebar {
                 Button {
                     withAnimation(.easeInOut(duration: 0.16)) { app.theater.toggle() }
@@ -601,7 +627,7 @@ struct PlayerView: View {
                     }
                 }
                 .buttonStyle(GhostButtonStyle(height: 30, horizontal: 12))
-                .help(app.theater ? "还原左侧导航与「边看边找」" : "在客户端窗口内最大化播放，收起左侧导航与「边看边找」（Esc 退出）")
+                .help(app.theater ? "还原左侧导航、「边看边找」与选集" : "在客户端窗口内最大化播放，收起左侧导航、「边看边找」与底部数据源 / 剧集（Esc 退出）")
             } else {
                 Button {
                     withAnimation(.easeInOut(duration: 0.16)) { app.playerMini = true }

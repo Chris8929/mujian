@@ -3,14 +3,14 @@
 # 用法：cd macos && ./build.sh
 # 说明：源码不含 appKey；构建时从 ../.secrets/appkey.txt（或环境变量 MUJIAN_APPKEY）读取并注入产物 Info.plist
 # 同一套源码编译一次，组装三个同号变体：
-#   暮见.app / 暮见-2.7.0-macOS-arm64.zip              （小窗版：播放时缩成小窗边播边逛）
-#   暮见·侧栏版.app / 暮见-侧栏版-2.7.0-macOS-arm64.zip （侧栏版：左侧播放 + 右侧「边看边找」，同屏常驻）
-#   暮见·侧栏TV版.app / 暮见-侧栏TV版-2.7.0-macOS-arm64.zip （侧栏版 + 电视直播：左侧导航「搜索」与「我的」之间多「电视」）
+#   暮见.app / 暮见-2.7.1-macOS-arm64.zip              （小窗版：播放时缩成小窗边播边逛）
+#   暮见·侧栏版.app / 暮见-侧栏版-2.7.1-macOS-arm64.zip （侧栏版：左侧播放 + 右侧「边看边找」，同屏常驻）
+#   暮见·侧栏TV版.app / 暮见-侧栏TV版-2.7.1-macOS-arm64.zip （侧栏版 + 电视直播：左侧导航「搜索」与「我的」之间多「电视」）
 set -euo pipefail
 ROOT="${0:A:h}"
 DIST="$ROOT/../dist"
-VERSION="2.7.0"
-BUILD_NUM="13"
+VERSION="2.7.1"
+BUILD_NUM="14"
 
 KEY="${MUJIAN_APPKEY:-}"
 if [ -z "$KEY" ] && [ -f "$ROOT/../.secrets/appkey.txt" ]; then KEY="$(tr -d '[:space:]' < "$ROOT/../.secrets/appkey.txt")"; fi

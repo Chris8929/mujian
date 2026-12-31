@@ -18,6 +18,8 @@ struct MuJianApp: App {
                     .keyboardShortcut("r", modifiers: .command)
                 Button("搜索") { app.section = .search }
                     .keyboardShortcut("f", modifiers: .command)
+                Button(app.alwaysOnTop ? "取消窗口置顶" : "窗口置顶") { app.alwaysOnTop.toggle() }
+                    .keyboardShortcut("t", modifiers: [.command, .shift])
                 Divider()
                 Button("筛选") { app.section = .filter }
                     .keyboardShortcut("2", modifiers: .command)
