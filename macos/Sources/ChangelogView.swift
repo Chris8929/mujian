@@ -11,6 +11,10 @@ struct ChangelogEntry: Identifiable {
 
 enum ChangelogData {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "1.0.8", platform: "Android 手机（含 TV 功能）", date: "2026-12-31", items: [
+            "同步手机版影视播放进度条：底部常驻细进度线，点画面呼出控制层后可查看已播 / 总时长并拖动跳转",
+            "拖动进度条时控制层保持常亮，松手后 3.5 秒自动隐藏"
+        ]),
         ChangelogEntry(version: "2.2.2", platform: "Android / iOS", date: "2026-12-31", items: [
             "影视全屏播放新增进度条：底部常驻细进度线，点画面呼出控制层后可查看已播 / 总时长并拖动跳转",
             "拖动进度条时保持控制层常亮，松手后 3.5 秒自动隐藏"
