@@ -201,6 +201,7 @@ xcrun simctl install booted ../dist/暮见.app && xcrun simctl launch booted app
 | 1.0.2（Android 手机·含TV · 底栏 TV 与触屏返回） | 2026-12-30 | 底栏「电视」改「TV」并与首页/我的排版统一对称；新增触屏语义：点频道/按钮即确定，点空白即取消返回（菜单空白回全屏、频道列表外关闭、全屏点画面回菜单）；versionCode 3 | 实体设备临时安装 + CDP 实测通过，测完卸载 |
 | 1.0.1（Android 手机·含TV · 更名「暮见·TV」） | 2026-12-30 | 应用显示名改为「暮见·TV」，versionName 1.0.1 / versionCode 2 | `aapt` 校验应用名与版本正确 |
 | 1.0.0（Android 手机·含TV · 独立新包） | 2026-12-30 | 新增独立安卓手机包「暮见·TV」（`app.mujian.phonetv`）：手机版影视 + TV 版全部看电视功能，底栏「电视」入口、54 频道直播与上一台/下一台/频道按钮、自定义 M3U/EPG/设置备份/播放诊断，竖屏适配横屏自动旋转，独立检查更新仅匹配本包；versionCode 1 | 实体电视临时安装 + CDP 实测换台、直播、菜单、设置与独立更新匹配均通过，测完卸载不影响 TV 版 |
+| 2.7.4（Android TV · 图标换回 TV 文字） | 2026-12-31 | 图标与 banner 还原为右上角「TV」文字（同 2.7.2）；versionCode 37 | 重打 `dist/暮见-2.7.4-android-tv.apk` |
 | 2.7.3（Android TV · 图标改小电视图案） | 2026-12-31 | 图标与 banner 右上角 TV 文字换成青色小电视图案；versionCode 36 | 目检图标 / banner，重打 `dist/暮见-2.7.3-android-tv.apk` |
 | 2.7.2（Android TV · 更名暮见TV + 图标 TV 标识） | 2026-12-31 | 应用名「暮见」→「暮见TV」；图标与 banner 右上角加青色 TV 字样；versionCode 35 | 目检图标 / banner，重打 `dist/暮见-2.7.2-android-tv.apk` |
 | 2.7.1（Android TV · 焦点修复 + 频道源精简 + 刷新动画） | 2026-12-31 | 频道列表末位按下循环到首个频道；修复按下焦点向右跳（焦点放大导致同排误判）；回影视首页焦点重置到首页首卡不跳回 TV；内置频道源 207→121 条（删 86 条失效 / 高延迟）；刷新按钮箭头旋转；versionCode 34 | 无头 Chrome 模拟 `MujianTV` 1280×720 验证焦点路径与回首页，重打 `dist/暮见-2.7.1-android-tv.apk`（电视未在线未实机装） |

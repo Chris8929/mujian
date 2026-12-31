@@ -11,6 +11,9 @@ struct ChangelogEntry: Identifiable {
 
 enum ChangelogData {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "2.7.4", platform: "Android TV", date: "2026-12-31", items: [
+            "图标与横幅右上角换回「TV」文字标识（与 2.7.2 一致）"
+        ]),
         ChangelogEntry(version: "2.7.3", platform: "Android TV", date: "2026-12-31", items: [
             "应用图标与横幅右上角的 TV 字样换成小电视图案"
         ]),
