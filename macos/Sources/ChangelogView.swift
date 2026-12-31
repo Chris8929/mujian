@@ -11,6 +11,10 @@ struct ChangelogEntry: Identifiable {
 
 enum ChangelogData {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "2.7.2", platform: "Android TV", date: "2026-12-31", items: [
+            "安装后应用名改为「暮见TV」",
+            "应用图标与横幅右上角增加 TV 文字标识"
+        ]),
         ChangelogEntry(version: "2.7.1", platform: "Android TV", date: "2026-12-31", items: [
             "频道列表：焦点在最后一个频道按「下」循环回第一个频道；修复按「下」时焦点向右乱跳",
             "从频道菜单点「影视首页」返回后，焦点重置到首页首个影片，不再自动跳回 TV",
