@@ -11,6 +11,15 @@ struct ChangelogEntry: Identifiable {
 
 enum ChangelogData {
     static let entries: [ChangelogEntry] = [
+        ChangelogEntry(version: "1.0.9", platform: "Android 手机（含 TV 功能）", date: "2026-12-31", items: [
+            "检查更新改用静态更新清单（Release 附件 update.json + jsDelivr 镜像），不再受 GitHub API 匿名限流影响",
+            "全部通道失败时提示改为中文，并新增「打开发布页」按钮直接前往 GitHub Releases 手动下载"
+        ]),
+        ChangelogEntry(version: "2.2.3", platform: "Android / iOS", date: "2026-12-31", items: [
+            "检查更新改用静态更新清单（Release 附件 update.json + jsDelivr 镜像），不再受 GitHub API 匿名限流影响",
+            "全部通道失败时提示改为中文，并新增「打开发布页」按钮直接前往 GitHub Releases 手动下载",
+            "Android 手机版补齐版本号识别：此前「我的」页会显示旧版本号、误报自身为可更新版本"
+        ]),
         ChangelogEntry(version: "2.7.7", platform: "Android TV", date: "2026-12-31", items: [
             "影视点播播放新增进度条：底部常驻细进度线（控制层隐藏时也可见）+ 呼出控制层后显示已播 / 总时长与进度条",
             "遥控器可在控制层内聚焦进度条：左右键快进 / 快退 10 秒，确定键播报当前时间；主画面左右键快进快退保持不变"

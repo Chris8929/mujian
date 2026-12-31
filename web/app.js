@@ -594,6 +594,14 @@
 
   // ---------- 检查更新（Android 手机版 / iOS 版：手动点选检测 GitHub Releases，有新版本则下载并安装） ----------
   var REPO_RELEASES = 'https://api.github.com/repos/Chris8929/mujian/releases?per_page=30';
+  // 静态更新清单：每次发版把 update.json 作为 Release 附件上传（releases/latest/download 永远指向最新 Release），
+  // 同时提交到仓库 main 分支供 jsDelivr 镜像；日常检测走这两条，不走 GitHub API，不受匿名 60 次/小时按 IP 限流影响。
+  // 前两条都拿不到时才退回 GitHub API 兜底。
+  var UPDATE_MANIFEST_URLS = [
+    'https://github.com/Chris8929/mujian/releases/latest/download/update.json',
+    'https://cdn.jsdelivr.net/gh/Chris8929/mujian@main/mujian/web/update.json'
+  ];
+  var REPO_RELEASES_PAGE = 'https://github.com/Chris8929/mujian/releases/latest';
   // phase: idle | checking | latest | available | downloading | ready | installing | permission | error
   var UPD = { phase: 'idle', latest: null, error: '', pct: 0, done: 0, total: 0, msg: '', open: false, dot: false, auto: false };
   /** 「我的」页签上的新版本绿点（后台检测到有更新时亮起，进入「我的」页签后熄灭） */
@@ -650,6 +658,67 @@
     return best;
   }
 
+  /** 当前设备在更新清单里对应的键：android / ios / phone-tv */
+  function updKey() { return updPlatform() === 'ios' ? 'ios' : (PHONE_TV ? 'phone-tv' : 'android'); }
+
+  /** 从静态更新清单里挑出本平台比当前版本新的条目（字段与 pickUpdate 返回保持一致） */
+  function pickFromManifest(m) {
+    var r = m && m.releases && m.releases[updKey()];
+    if (!r || !r.version || !r.url) return null;
+    if (verCmp(r.version, APP_VERSION) <= 0) return null;
+    return {
+      version: String(r.version), url: r.url || '', name: r.name || '', size: Number(r.size) || 0,
+      notes: String(r.notes || '').trim(), page: r.page || '', tag: r.tag || ('v' + r.version), published: r.published || ''
+    };
+  }
+
+  function updWithTimeout(p, ms) {
+    return new Promise(function (resolve, reject) {
+      var done = false;
+      var timer = setTimeout(function () { if (!done) { done = true; reject(new Error('timeout')); } }, ms);
+      p.then(function (v) { if (!done) { done = true; clearTimeout(timer); resolve(v); } },
+             function (e) { if (!done) { done = true; clearTimeout(timer); reject(e); } });
+    });
+  }
+
+  /** 依次尝试：Release 附件 update.json → jsDelivr 镜像 update.json → GitHub API 兜底 */
+  function loadUpdateSource() {
+    var urls = UPDATE_MANIFEST_URLS.concat([REPO_RELEASES]);
+    var lastErr = null;
+    function next(i) {
+      if (i >= urls.length) return Promise.reject(lastErr || new Error('网络异常'));
+      var isApi = i === urls.length - 1;
+      var u = urls[i] + (urls[i].indexOf('?') < 0 ? '?' : '&') + 't=' + Date.now();
+      return updWithTimeout(Api.getText(u), isApi ? 12000 : 8000).then(function (t) {
+        var d = JSON.parse(t);
+        if (isApi) {
+          if (d && !Array.isArray(d)) throw new Error((d && d.message) || '返回数据异常');
+          return { list: d };
+        }
+        if (!d || !d.releases) throw new Error('清单数据异常');
+        return { manifest: d };
+      }).catch(function (e) {
+        lastErr = e;
+        return next(i + 1);
+      });
+    }
+    return next(0);
+  }
+
+  /** 把底层英文报错翻译成用户能看懂的中文（GitHub 匿名限流最常见） */
+  function updFriendlyError(msg) {
+    var s = String(msg || '');
+    if (/rate limit/i.test(s)) return 'GitHub 接口访问过于频繁，已被限流（共享出口 IP 用完了每小时匿名额度）。请稍后重试，或点「打开发布页」手动下载安装。';
+    if (/timeout|network|Failed to fetch|NetworkError|Load failed/i.test(s)) return '网络连接失败，请检查网络后重试。';
+    return s || '网络异常，请稍后再试';
+  }
+
+  function updOpenPage() {
+    var nb = nativeBridge();
+    if (nb && nb.openUrl) { try { nb.openUrl(REPO_RELEASES_PAGE); return; } catch (e) {} }
+    try { window.open(REPO_RELEASES_PAGE, '_blank'); } catch (e) {}
+  }
+
   function updLabel() {
     if (!updSupported()) return '';
     switch (UPD.phase) {
@@ -693,7 +762,7 @@
       h = '<div class="upd-title">检查更新</div><div class="upd-sub">正在从 GitHub 获取最新版本…</div>';
     } else if (UPD.phase === 'error' && !L.version) {
       h = '<div class="upd-title">检查更新失败</div><div class="upd-sub">' + esc(UPD.error || '网络异常，请稍后再试') + '</div>' +
-        '<div class="upd-actions"><button class="btn" data-act="upd-later">关闭</button><button class="btn primary" data-act="upd-retry">重试</button></div>';
+        '<div class="upd-actions"><button class="btn" data-act="upd-later">关闭</button><button class="btn" data-act="upd-page">打开发布页</button><button class="btn primary" data-act="upd-retry">重试</button></div>';
       sh.innerHTML = h; return;
     } else {
       h = '<button class="close" data-act="upd-later" aria-label="关闭">×</button>' +
@@ -751,11 +820,16 @@
     updRefreshUi();
     var feed = window.MUJIAN_UPDATE_FEED;   // 自测钩子：可用假数据替代 GitHub 返回
     var p = Array.isArray(feed)
-      ? Promise.resolve(feed)
-      : Api.getText(REPO_RELEASES + '&t=' + Date.now()).then(function (t) { return JSON.parse(t); });
-    p.then(function (data) {
-      if (data && !Array.isArray(data)) throw new Error((data && data.message) || '返回数据异常');
-      var best = pickUpdate(data);
+      ? Promise.resolve({ list: feed })
+      : loadUpdateSource();
+    p.then(function (src) {
+      var best;
+      if (src.manifest) best = pickFromManifest(src.manifest);
+      else {
+        var data = src.list;
+        if (data && !Array.isArray(data)) throw new Error((data && data.message) || '返回数据异常');
+        best = pickUpdate(data);
+      }
       if (best) {
         UPD.latest = best; UPD.phase = 'available'; UPD.open = !!manual;
         if (!manual) UPD.dot = S.section !== 'mine';
@@ -765,8 +839,9 @@
       }
       updRefreshUi();
     }).catch(function (e) {
-      if (!manual) { UPD.phase = 'idle'; UPD.error = (e && e.message) || '网络异常'; updRefreshUi(); return; }
-      UPD.phase = 'error'; UPD.error = (e && e.message) || '网络异常';
+      var msg = updFriendlyError((e && e.message) || '网络异常');
+      if (!manual) { UPD.phase = 'idle'; UPD.error = msg; updRefreshUi(); return; }
+      UPD.phase = 'error'; UPD.error = msg;
       updRefreshUi();
       toast('检查更新失败：' + UPD.error);
     });
@@ -2449,10 +2524,11 @@
   }
 
   // ---------- 路由与渲染 ----------
-  var APP_VERSION = '2.2.1';
+  var APP_VERSION = '2.2.3';
   try { if (window.mujianElectron && window.mujianElectron.version) APP_VERSION = window.mujianElectron.version; } catch (e) {}
   try { var _tv = /Mujian(?:Phone)?TV\/([0-9.]+)/.exec(navigator.userAgent || ''); if (_tv) APP_VERSION = _tv[1]; } catch (e) {}
   try { var _ios = /MujianIOS\/([0-9.]+)/.exec(navigator.userAgent || ''); if (_ios) APP_VERSION = _ios[1]; } catch (e) {}
+  try { var _and = /MujianAndroid\/([0-9.]+)/.exec(navigator.userAgent || ''); if (_and) APP_VERSION = _and[1]; } catch (e) {}
 
   var SEC_ORDER = AND_LITE ? ['home', 'mine'] : ['home', 'filter', 'search', 'mine'];
   if (IS_TV || PHONE_TV) SEC_ORDER.push('tv');
@@ -2830,6 +2906,7 @@
       case 'upd-now': updPrimary(); break;
       case 'upd-later': updClose(); break;
       case 'upd-retry': updClose(); checkUpdate(true); break;
+      case 'upd-page': updOpenPage(); break;
       case 'upd-mask': if (e.target === t) updClose(); break;
       // ---------- 更新日志（全端） ----------
       case 'open-changelog': if (window.MujianChangelog) window.MujianChangelog.open(); break;
